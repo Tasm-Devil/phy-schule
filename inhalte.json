@@ -1,0 +1,66 @@
+[
+  {
+    "slug": "speerfischen",
+    "titel": "Speerfischen",
+    "art": "Spiel",
+    "thema": "Optik",
+    "stufe": "Klasse 8",
+    "text": "Vom Steg aus Fische fangen, aber das Wasser täuscht. Ein Spiel als Einstieg in die Lichtbrechung.",
+    "quelle": "Physik Sek I/TF02 Optische Phänomene an Grenzflächen/6. Brechung des Lichts/Spiel Speerfischen/Speerfischen.html",
+    "vorschau": "?zustand=spiel&seed=3"
+  },
+  {
+    "slug": "ladung-und-stromstaerke",
+    "titel": "Ladung und Stromstärke",
+    "art": "Simulation",
+    "thema": "Elektrizität",
+    "stufe": "Oberstufe",
+    "text": "Vom Elektroskop zum Strom-Zeit-Diagramm: Ladung nachweisen und aus der Stromstärke berechnen.",
+    "quelle": "Physik Sek II/2 Elektrizität und Magnetismus/UV9 Statische Elektrizität/1 Ladung und Stromstärke/Simulation Ladung und Stromstärke/index.html"
+  },
+  {
+    "slug": "dopplereffekt",
+    "titel": "Doppler-Effekt",
+    "art": "Simulation",
+    "thema": "Wellen",
+    "stufe": "Oberstufe",
+    "text": "Warum ein vorbeifahrender Sender erst höher, dann tiefer klingt: erkunden, herleiten, nachrechnen. Mit Ausblick auf den Überschallknall.",
+    "quelle": "Physik Sek II/3 Wellen/UV16 Akustik/Simulation Dopplereffekt/index.html"
+  },
+  {
+    "slug": "fotoeffekt",
+    "titel": "Der Fotoeffekt",
+    "art": "Simulation",
+    "thema": "Quantenobjekte",
+    "stufe": "Oberstufe",
+    "text": "Licht löst Elektronen aus einer Metallschicht: Versuch mit Gegenspannung, Messreihe und Auswertung im Diagramm.",
+    "quelle": "Physik Sek II/4 Quantenobjekte/02a Photoeffekt Computersimulation/Neue Simulation/index.html"
+  },
+  {
+    "slug": "de-broglie",
+    "titel": "Die De-Broglie-Wellenlänge",
+    "art": "Simulation",
+    "thema": "Quantenobjekte",
+    "stufe": "Oberstufe",
+    "text": "Elektronen erzeugen Beugungsringe wie Licht. Vom Schirmbild zur Wellenlänge λ = h/p und zurück.",
+    "quelle": "Physik Sek II/4 Quantenobjekte/04a Simulation DeBroglie/index.html"
+  },
+  {
+    "slug": "energiestufen",
+    "titel": "Energiestufen im Atom",
+    "art": "Simulation",
+    "thema": "Atomphysik",
+    "stufe": "Oberstufe",
+    "text": "Warum Atome nur bestimmte Farben aussenden: Emission, Absorption und das Spektrum des Wasserstoffs.",
+    "quelle": "Physik Sek II/5 Atom- und Kernphysik/02 Simulation Energiestufen/index.html"
+  },
+  {
+    "slug": "energiestufen-im-einsatz",
+    "titel": "Energiestufen im Einsatz",
+    "art": "Simulation",
+    "thema": "Atomphysik",
+    "stufe": "Oberstufe",
+    "text": "Franck-Hertz-Versuch, Leuchtstoffe, Laser und Spektralanalyse: das Modell an echten Phänomenen erproben.",
+    "quelle": "Physik Sek II/5 Atom- und Kernphysik/05 Simulation Energiestufen im Einsatz/index.html"
+  }
+]

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>phy-schule.de – Simulationen und Spiele für den Physikunterricht</title>
+<meta name="description" content="Interaktive Simulationen und Spiele für den Physikunterricht. Laufen direkt im Browser, ohne Anmeldung und ohne Cookies.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/atkinson-800.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 400; font-display: swap; src: url(fonts/atkinson-400.woff2) format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 700; font-display: swap; src: url(fonts/atkinson-700.woff2) format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 800; font-display: swap; src: url(fonts/atkinson-800.woff2) format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-weight: 400; font-display: swap; src: url(fonts/sourceserif-400.woff2) format("woff2"); }
+
+:root {
+  --papier: #ffffff;
+  --raster: #f7d3bb;        /* Millimeterpapier, feine Linien */
+  --raster-cm: #eeac86;     /* Zentimeterlinien */
+  --tinte: #142b5f;         /* Königsblau, dunkel */
+  --text: #1f2633;
+  --leise: #556070;
+  --wasser: #d6ecf4;
+  --wasser-tief: #a9d3e4;
+  --wasser-tinte: #1c6f96;  /* Schrift unter Wasser */
+  --sans: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif;
+  --serif: "Source Serif 4", Georgia, "Liberation Serif", serif;
+  --breite: 72rem;
+  --rand: clamp(1.25rem, 4vw, 3rem);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--papier); color: var(--text); font: 400 1.0625rem/1.5 var(--sans); }
+a { color: var(--tinte); }
+:focus-visible { outline: 3px solid var(--tinte); outline-offset: 3px; border-radius: 2px; }
+
+.innen { max-width: var(--breite); margin: 0 auto; padding: 0 var(--rand); }
+
+/* ---------- Kopf: Millimeterpapier über Wasser, der Name taucht ein ---------- */
+.kopf {
+  --mm: 6px;
+  background-color: var(--papier);
+  background-image:
+    linear-gradient(var(--raster-cm) 1px, transparent 1px),
+    linear-gradient(90deg, var(--raster-cm) 1px, transparent 1px),
+    linear-gradient(var(--raster) 1px, transparent 1px),
+    linear-gradient(90deg, var(--raster) 1px, transparent 1px);
+  background-size: calc(var(--mm) * 10) calc(var(--mm) * 10), calc(var(--mm) * 10) calc(var(--mm) * 10),
+                   var(--mm) var(--mm), var(--mm) var(--mm);
+  background-position: -1px -1px;
+  padding-top: clamp(2.5rem, 8vw, 5.5rem);
+}
+.kopf .claim {
+  margin: 0 0 clamp(0.5rem, 2vw, 1.25rem);
+  font: 700 clamp(1.1rem, 2.2vw, 1.45rem)/1.3 var(--sans);
+  color: var(--tinte);
+  background: var(--papier);
+  display: inline-block;
+  padding: 0.1em 0.3em;
+  margin-left: -0.3em;
+}
+
+/* Wasserlinie bei 68 % der Schrifthöhe */
+.marke-zeile {
+  --wl: 68%;
+  background: linear-gradient(to bottom, transparent var(--wl), var(--wasser) var(--wl));
+  position: relative;
+}
+.marke-zeile::after {            /* Oberfläche */
+  content: ""; position: absolute; left: 0; right: 0; top: var(--wl); height: 2px;
+  background: var(--wasser-tinte); opacity: 0.55;
+}
+.marke {
+  position: relative; margin: 0;
+  font: 800 clamp(3.4rem, 15vw, 11.5rem)/1 var(--sans);
+  letter-spacing: -0.035em;
+  color: var(--tinte);
+}
+.marke span { display: block; }
+.marke .ueber { clip-path: inset(0 0 calc(100% - 68%) 0); }
+.marke .unter {
+  position: absolute; inset: 0;
+  color: var(--wasser-tinte);
+  clip-path: inset(68% 0 0 0);
+  transform-origin: 0 68%;
+  transform: translateX(0.03em) scaleY(0.8);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .marke .unter { animation: welle 7s ease-in-out infinite; }
+  @keyframes welle {
+    0%, 100% { transform: translateX(0.03em) scaleY(0.8) skewX(0deg); }
+    50%      { transform: translateX(0.04em) scaleY(0.81) skewX(-1.2deg); }
+  }
+}
+
+.wasser {
+  background: linear-gradient(to bottom, var(--wasser), var(--wasser-tief));
+  padding: clamp(1rem, 3vw, 2rem) 0 clamp(1.75rem, 4vw, 3rem);
+}
+.wasser p { margin: 0 0 1.1rem; max-width: 40rem; font: 400 1.15rem/1.55 var(--serif); color: #173a52; }
+.sprung { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0; padding: 0; list-style: none; }
+.sprung a { font-weight: 700; color: var(--tinte); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.sprung a:hover { text-decoration-thickness: 2px; }
+
+/* ---------- Inhalte ---------- */
+main { padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(2rem, 5vw, 4rem); }
+.thema {
+  display: grid; grid-template-columns: 15rem 1fr; gap: 1.5rem 2.5rem;
+  padding: 2.25rem 0; border-top: 1px solid var(--raster-cm);
+}
+.thema:first-child { border-top: 0; padding-top: 0; }
+.thema h2 {
+  margin: 0; font: 800 clamp(1.5rem, 2.4vw, 1.9rem)/1.15 var(--sans); color: var(--tinte); letter-spacing: -0.01em;
+  overflow-wrap: anywhere; hyphens: auto;
+  position: sticky; top: 1rem; align-self: start;
+}
+.eintraege { list-style: none; margin: 0; padding: 0; display: grid; gap: 2.25rem; }
+.eintrag {
+  display: grid; grid-template-columns: minmax(14rem, 22rem) 1fr; grid-template-rows: auto auto 1fr;
+  column-gap: 1.75rem; text-decoration: none; color: inherit;
+}
+.eintrag .bild {
+  grid-row: 1 / 4; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 4px;
+  background: #e9eef3; outline: 1px solid rgba(20, 43, 95, 0.14); outline-offset: -1px;
+}
+.eintrag img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.eintrag .name { font: 700 1.3rem/1.25 var(--sans); color: var(--tinte); margin-top: 0.1rem; }
+.eintrag .art { font-size: 0.95rem; color: var(--wasser-tinte); margin-top: 0.15rem; }
+.eintrag .text { font: 400 1.05rem/1.6 var(--serif); margin-top: 0.5rem; max-width: 34rem; }
+.eintrag:hover .name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
+.eintrag:hover .bild { outline-color: var(--tinte); }
+.eintrag:focus-visible { outline-offset: 6px; }
+
+/* ---------- Fuß ---------- */
+footer { border-top: 1px solid var(--raster-cm); padding: 2rem 0 2.5rem; color: var(--leise); font-size: 0.95rem; }
+footer p { margin: 0 0 0.6rem; max-width: 46rem; }
+footer nav { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; }
+footer a { color: var(--leise); }
+
+@media (max-width: 760px) {
+  .thema { grid-template-columns: 1fr; gap: 1rem; }
+  .thema h2 { position: static; }
+  .eintrag { display: flex; flex-direction: column; }
+  .eintrag .bild { margin-bottom: 0.85rem; }
+}
+</style>
+</head>
+<body>
+<header class="kopf">
+  <div class="innen">
+    <p class="claim">Simulationen und Spiele für den Physikunterricht</p>
+  </div>
+  <div class="marke-zeile">
+    <div class="innen">
+      <h1 class="marke" aria-label="phy-schule"><span class="ueber" aria-hidden="true">phy-schule</span><span class="unter" aria-hidden="true">phy-schule</span></h1>
+    </div>
+  </div>
+  <div class="wasser">
+    <div class="innen">
+      <p>Alles läuft direkt im Browser, am Tablet genauso wie an der Tafel. Ohne Anmeldung, ohne Installation, ohne Cookies.</p>
+      <ul class="sprung" aria-label="Themen">
+        <!-- THEMEN:ANFANG -->
+        <li><a href="#optik">Optik</a></li>
+        <li><a href="#elektrizitaet">Elektrizität</a></li>
+        <li><a href="#wellen">Wellen</a></li>
+        <li><a href="#quantenobjekte">Quantenobjekte</a></li>
+        <li><a href="#atomphysik">Atomphysik</a></li>
+        <!-- THEMEN:ENDE -->
+      </ul>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="innen">
+      <!-- INHALTE:ANFANG -->
+      <section class="thema" id="optik" aria-labelledby="t-optik">
+        <h2 id="t-optik">Optik</h2>
+        <ul class="eintraege">
+          <li><a class="eintrag" href="speerfischen/"><span class="bild"><img src="speerfischen/vorschau.webp" alt="" width="800" height="450" loading="lazy" decoding="async"></span><span class="name">Speerfischen</span><span class="art">Spiel für Klasse 8</span><span class="text">Vom Steg aus Fische fangen, aber das Wasser täuscht. Ein Spiel als Einstieg in die Lichtbrechung.</span></a></li>
+        </ul>
+      </section>
+      <section class="thema" id="elektrizitaet" aria-labelledby="t-elektrizitaet">
+        <h2 id="t-elektrizitaet">Elektrizität</h2>
+        <ul class="eintraege">
+          <li><a class="eintrag" href="ladung-und-stromstaerke/"><span class="bild"><img src="ladung-und-stromstaerke/vorschau.webp" alt="" width="800" height="450" loading="lazy" decoding="async"></span><span class="name">Ladung und Stromstärke</span><span class="art">Simulation für die Oberstufe</span><span class="text">Vom Elektroskop zum Strom-Zeit-Diagramm: Ladung nachweisen und aus der Stromstärke berechnen.</span></a></li>
+        </ul>
+      </section>
+      <section class="thema" id="wellen" aria-labelledby="t-wellen">
+        <h2 id="t-wellen">Wellen</h2>
+        <ul class="eintraege">
+          <li><a class="eintrag" href="dopplereffekt/"><span class="bild"><img src="dopplereffekt/vorschau.webp" alt="" width="800" height="450" loading="lazy" decoding="async"></span><span class="name">Doppler-Effekt</span><span class="art">Simulation für die Oberstufe</span><span class="text">Warum ein vorbeifahrender Sender erst höher, dann tiefer klingt: erkunden, herleiten, nachrechnen. Mit Ausblick auf den Überschallknall.</span></a></li>
+        </ul>
+      </section>
+      <section class="thema" id="quantenobjekte" aria-labelledby="t-quantenobjekte">
+        <h2 id="t-quantenobjekte">Quantenobjekte</h2>
+        <ul class="eintraege">
+          <li><a class="eintrag" href="fotoeffekt/"><span class="bild"><img src="fotoeffekt/vorschau.webp" alt="" width="800" height="450" loading="lazy" decoding="async"></span><span class="name">Der Fotoeffekt</span><span class="art">Simulation für die Oberstufe</span><span class="text">Licht löst Elektronen aus einer Metallschicht: Versuch mit Gegenspannung, Messreihe und Auswertung im Diagramm.</span></a></li>
+          <li><a class="eintrag" href="de-broglie/"><span class="bild"><img src="de-broglie/vorschau.webp" alt="" width="800" height="450" loading="lazy" decoding="async"></span><span class="name">Die De-Broglie-Wellenlänge</span><span class="art">Simulation für die Oberstufe</span><span class="text">Elektronen erzeugen Beugungsringe wie Licht. Vom Schirmbild zur Wellenlänge λ = h/p und zurück.</span></a></li>
+        </ul>
+      </section>
+      <section class="thema" id="atomphysik" aria-labelledby="t-atomphysik">
+        <h2 id="t-atomphysik">Atomphysik</h2>
+        <ul class="eintraege">
+          <li><a class="eintrag" href="energiestufen/"><span class="bild"><img src="energiestufen/vorschau.webp" alt="" width="800" height="450" loading="lazy" decoding="async"></span><span class="name">Energiestufen im Atom</span><span class="art">Simulation für die Oberstufe</span><span class="text">Warum Atome nur bestimmte Farben aussenden: Emission, Absorption und das Spektrum des Wasserstoffs.</span></a></li>
+          <li><a class="eintrag" href="energiestufen-im-einsatz/"><span class="bild"><img src="energiestufen-im-einsatz/vorschau.webp" alt="" width="800" height="450" loading="lazy" decoding="async"></span><span class="name">Energiestufen im Einsatz</span><span class="art">Simulation für die Oberstufe</span><span class="text">Franck-Hertz-Versuch, Leuchtstoffe, Laser und Spektralanalyse: das Modell an echten Phänomenen erproben.</span></a></li>
+        </ul>
+      </section>
+      <!-- INHALTE:ENDE -->
+  </div>
+</main>
+
+<footer>
+  <div class="innen">
+    <p>phy-schule.de ist ein privates Projekt von Pascal Deneaux, inspiriert von <a href="https://inf-schule.de">inf-schule.de</a>. Die Simulationen stehen unter der MIT-Lizenz und dürfen im Unterricht frei verwendet werden.</p>
+    <nav aria-label="Rechtliches und Quelltext">
+      <a href="datenschutz.html">Datenschutz</a>
+      <a href="https://github.com/Tasm-Devil/phy-schule">Quelltext auf GitHub</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

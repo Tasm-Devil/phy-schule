@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Speerfischen</title>
+<!--
+  Speerfischen – Browserspiel zum Einstieg in die Lichtbrechung (Physik 8, TF02)
+  © 2026 Pascal Deneaux, IGS Ludwigshafen-Edigheim
+  Eine Datei, keine Fremddateien, läuft offline.
+  Übungshilfe für den Lehrer: Strg + Umschalt + L zeigt die echte Lage der Fische.
+  Testschalter in der Adresse: ?selbsttest  ?zustand=spiel  ?zustand=ende  ?demo  ?demo=treffer  ?seed=1
+-->
+<style>
+:root {
+  --ui: "Segoe UI", "Liberation Sans", "Helvetica Neue", Arial, sans-serif;
+  --tinte: #10323c;
+  --tief: #0c4f63;
+  --gold: #ffb43a;
+  --orange: #ff8a1f;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: #0b2a33;
+  font-family: var(--ui); color: #fff;
+  user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+#szene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+body.zielen #szene { cursor: none; }
+button { font-family: inherit; cursor: pointer; }
+
+/* ---------- Anzeige während der Runde ---------- */
+.hud {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 5; pointer-events: none;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: start;
+  padding: clamp(8px, 1.3vw, 22px);
+}
+.hud[hidden] { display: none; }
+.hud .links { display: flex; gap: .6em; }
+.pille {
+  background: rgba(6, 34, 44, .58); border: 1px solid rgba(255,255,255,.2);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  border-radius: 999px; padding: .28em .85em; white-space: nowrap;
+  font-size: clamp(17px, 2.1vw, 34px); font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0,0,0,.4); font-variant-numeric: tabular-nums;
+}
+.pille small {
+  font-size: .55em; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  opacity: .78; margin-right: .4em; vertical-align: .18em;
+}
+.pille.neben { font-size: clamp(14px, 1.6vw, 26px); margin-top: .25em; }
+#zeit { font-size: clamp(28px, 3.8vw, 62px); padding: .12em .8em; min-width: 3.4em; text-align: center; }
+#zeit.knapp { color: #ff6f5e; border-color: rgba(255,111,94,.6); animation: puls 1s ease-in-out infinite; }
+@keyframes puls { 50% { transform: scale(1.07); } }
+#punkteWert.plus { animation: hops .45s ease-out; display: inline-block; }
+@keyframes hops { 40% { transform: scale(1.35); color: #ffd75e; } }
+
+.knoepfe {
+  position: fixed; top: clamp(8px, 1.3vw, 22px); right: clamp(8px, 1.3vw, 22px); z-index: 12;
+  display: flex; gap: .5em;
+}
+.rund {
+  width: clamp(42px, 3.7vw, 60px); height: clamp(42px, 3.7vw, 60px); border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.25); background: rgba(6,34,44,.58); color: #fff;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  display: grid; place-items: center; padding: 0;
+}
+.rund:hover { background: rgba(12,70,88,.75); }
+.rund svg { width: 52%; height: 52%; }
+.rund[hidden] { display: none; }
+
+/* ---------- Seiten über der Szene ---------- */
+.seite {
+  position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 50% 55%, rgba(4,30,40,.12), rgba(4,24,32,.55));
+  padding: 2vh 2vw;
+}
+.seite[hidden] { display: none; }
+.karte {
+  background: rgba(250, 247, 238, .95); color: var(--tinte);
+  border-radius: 24px; box-shadow: 0 24px 70px rgba(0,0,0,.4);
+  padding: clamp(18px, 2.6vw, 44px) clamp(20px, 3.2vw, 56px);
+  max-width: min(980px, 94vw); max-height: 96vh; overflow: auto;
+  animation: auf .35s ease-out;
+}
+@keyframes auf { from { opacity: 0; transform: translateY(18px) scale(.98); } }
+.titelzeile { display: flex; align-items: center; gap: clamp(12px, 1.6vw, 26px); }
+.titelzeile svg { width: clamp(64px, 7vw, 116px); height: auto; flex: none; }
+h1 {
+  margin: 0; font-size: clamp(44px, 6.4vw, 104px); line-height: .95; font-weight: 800;
+  letter-spacing: -.025em; color: var(--tief);
+}
+.unter { margin: .35em 0 0; font-size: clamp(15px, 1.5vw, 24px); color: #4d6f78; font-weight: 600; }
+.geschichte { font-size: clamp(16px, 1.65vw, 27px); line-height: 1.45; margin: 1em 0 .8em; }
+.arten { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(8px, 1vw, 16px); }
+.art {
+  background: #fff; border: 1px solid #e2ddcf; border-radius: 14px; padding: .4em .5em .5em; text-align: center;
+}
+.art canvas { width: 100%; height: auto; display: block; }
+.art b { display: block; font-size: clamp(14px, 1.35vw, 22px); }
+.art span { font-size: clamp(13px, 1.2vw, 19px); color: #a35a00; font-weight: 700; }
+.bonus { margin: .7em 0 0; font-size: clamp(14px, 1.3vw, 21px); color: #4d6f78; }
+.wahlzeile {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1em;
+  margin-top: 1.1em;
+}
+.wahl { display: flex; align-items: center; gap: .7em; font-size: clamp(15px, 1.5vw, 24px); font-weight: 600; }
+.segmente { display: inline-flex; background: #e9e4d6; border-radius: 999px; padding: 4px; }
+.segmente button {
+  border: 0; background: transparent; color: var(--tinte); font-weight: 700;
+  font-size: clamp(15px, 1.45vw, 23px); padding: .35em .95em; border-radius: 999px;
+}
+.segmente button.an { background: var(--tief); color: #fff; }
+.los {
+  border: 0; border-radius: 999px; color: #2b1400; font-weight: 800;
+  font-size: clamp(20px, 2.3vw, 38px); padding: .45em 1.5em;
+  background: linear-gradient(180deg, #ffc65a, var(--orange));
+  box-shadow: 0 6px 0 #c4600c, 0 12px 28px rgba(196,96,12,.35);
+  transition: transform .08s;
+}
+.los:active { transform: translateY(4px); box-shadow: 0 2px 0 #c4600c; }
+.zweit {
+  border: 2px solid var(--tief); background: transparent; color: var(--tief); border-radius: 999px;
+  font-weight: 700; font-size: clamp(16px, 1.7vw, 28px); padding: .4em 1.2em;
+}
+.liste { margin-top: 1em; font-size: clamp(14px, 1.3vw, 21px); }
+.liste h3 { margin: 0 0 .3em; font-size: 1em; text-transform: uppercase; letter-spacing: .08em; color: #4d6f78; }
+.liste table { border-collapse: collapse; width: 100%; }
+.liste td, .liste th { padding: .18em .5em; text-align: right; font-variant-numeric: tabular-nums; }
+.liste th { font-weight: 600; color: #6b858c; font-size: .85em; }
+.liste td:first-child, .liste th:first-child { text-align: left; }
+.liste tr.neu td { background: #fff1cf; font-weight: 800; }
+.liste tr.neu td:first-child { border-radius: 8px 0 0 8px; }
+.liste tr.neu td:last-child { border-radius: 0 8px 8px 0; }
+
+/* Ergebnis */
+.ende { width: min(980px, 94vw); }
+.ende .kopf { font-size: clamp(20px, 2vw, 32px); font-weight: 800; color: #b5460f; text-transform: uppercase; letter-spacing: .06em; }
+.ergebnis { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(16px, 2.6vw, 44px); align-items: start; margin-top: .4em; }
+.grosszahl { font-size: clamp(70px, 10vw, 170px); font-weight: 800; line-height: .95; color: var(--tief); }
+.grosszahl small { font-size: .26em; font-weight: 700; margin-left: .2em; color: #4d6f78; }
+.werte { display: grid; grid-template-columns: repeat(3, auto); gap: .2em 1.6em; justify-content: start; margin-top: .6em; }
+.werte b { font-size: clamp(24px, 2.6vw, 44px); display: block; font-variant-numeric: tabular-nums; }
+.werte span { font-size: clamp(13px, 1.15vw, 19px); color: #4d6f78; font-weight: 600; }
+.platz { font-size: clamp(16px, 1.6vw, 26px); font-weight: 700; color: #a35a00; min-height: 1.3em; margin: .6em 0 0; }
+.knopfzeile { display: flex; gap: 1em; align-items: center; margin-top: 1.2em; flex-wrap: wrap; }
+
+/* Countdown, Pause */
+#countdown {
+  position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; pointer-events: none;
+}
+#countdown[hidden] { display: none; }
+#countdown span {
+  font-size: clamp(120px, 22vw, 360px); font-weight: 800; color: #fff;
+  text-shadow: 0 6px 30px rgba(0,0,0,.45), 0 0 2px rgba(0,0,0,.5);
+  animation: zahl .8s ease-out;
+}
+@keyframes zahl { from { transform: scale(1.6); opacity: 0; } 30% { opacity: 1; } }
+.pausekarte { text-align: center; }
+.pausekarte h2 { font-size: clamp(40px, 5vw, 80px); margin: 0 0 .4em; color: var(--tief); }
+
+.fuss {
+  position: fixed; left: clamp(8px, 1vw, 16px); bottom: clamp(5px, .7vw, 10px); z-index: 11;
+  font-size: clamp(10px, .85vw, 13px); color: rgba(255,255,255,.75); text-shadow: 0 1px 2px rgba(0,0,0,.6);
+  pointer-events: none;
+}
+#selbsttest {
+  position: fixed; left: 10px; top: 10px; z-index: 50; max-width: 70vw; white-space: pre-wrap;
+  background: rgba(0,0,0,.82); color: #b8ffb8; font: 13px/1.4 monospace; padding: 10px 14px; border-radius: 8px;
+}
+#selbsttest[hidden] { display: none; }
+@media (max-aspect-ratio: 4/3) {
+  .arten { grid-template-columns: repeat(2, 1fr); }
+  .ergebnis { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<canvas id="szene"></canvas>
+
+<!-- Anzeige während der Runde -->
+<div class="hud" id="hud" hidden>
+  <div class="links">
+    <div class="pille"><small>Punkte</small><span id="punkteWert">0</span></div>
+    <div class="pille neben"><small>Fische</small><span id="fischeWert">0</span>&nbsp;&nbsp;<small>Würfe</small><span id="wuerfeWert">0</span></div>
+  </div>
+  <div class="pille" id="zeit">1:00</div>
+  <div></div>
+</div>
+
+<div class="knoepfe">
+  <button class="rund" id="pauseKnopf" title="Pause (Leertaste)" aria-label="Pause" hidden>
+    <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/></svg>
+  </button>
+  <button class="rund" id="tonKnopf" title="Ton an/aus (M)" aria-label="Ton an oder aus">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>
+      <path class="wellen" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>
+      <path class="aus" d="M16 9l6 6M22 9l-6 6" style="display:none"/>
+    </svg>
+  </button>
+  <button class="rund" id="vollKnopf" title="Vollbild (F)" aria-label="Vollbild">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
+    </svg>
+  </button>
+</div>
+
+<!-- Startseite -->
+<div class="seite" id="startSeite">
+  <div class="karte">
+    <div class="titelzeile">
+      <svg viewBox="0 0 120 100" aria-hidden="true">
+        <defs>
+          <linearGradient id="lgWasser" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cc3cf"/><stop offset="1" stop-color="#0c6b7d"/></linearGradient>
+          <linearGradient id="lgFisch" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffcf5a"/><stop offset="1" stop-color="#ff8a1f"/></linearGradient>
+        </defs>
+        <rect x="4" y="40" width="112" height="56" rx="14" fill="url(#lgWasser)"/>
+        <path d="M4 50 q14 -8 28 0 t28 0 t28 0 t28 0" fill="none" stroke="#bdf0f3" stroke-width="3" stroke-linecap="round"/>
+        <path d="M40 74 q18 -16 40 0 q-22 16 -40 0z" fill="url(#lgFisch)"/>
+        <path d="M40 74 l-12 -9 l3 9 l-3 9z" fill="#ff8a1f"/>
+        <circle cx="72" cy="71" r="2.6" fill="#10323c"/>
+        <line x1="112" y1="4" x2="70" y2="60" stroke="#7a4a22" stroke-width="5" stroke-linecap="round"/>
+        <path d="M70 60 l-4 12 l10 -7z" fill="#9aa4ab"/>
+      </svg>
+      <div>
+        <h1>Speerfischen</h1>
+        <p class="unter">Ein Spiel für ruhige Hände und scharfe Augen</p>
+      </div>
+    </div>
+    <p class="geschichte">Du stehst auf einem Steg an einem klaren See. Unter dir ziehen Fische ihre Bahnen.
+      Tippe auf einen Fisch, und dein Speer fliegt genau dorthin. Wie viele Fische fängst du, bevor die Zeit abläuft?</p>
+    <div class="arten" id="legende"></div>
+    <p class="bonus">Weit entfernte Fische bringen bis zu 2 Extrapunkte.</p>
+    <div class="wahlzeile">
+      <div class="wahl">Spielzeit
+        <div class="segmente" id="zeitWahl">
+          <button data-zeit="30">30 s</button><button data-zeit="60" class="an">60 s</button><button data-zeit="90">90 s</button>
+        </div>
+      </div>
+      <button class="los" id="losKnopf">Los geht’s!</button>
+    </div>
+    <div class="liste" id="startListe" hidden></div>
+  </div>
+</div>
+
+<!-- Ergebnis -->
+<div class="seite" id="endSeite" hidden>
+  <div class="karte ende">
+    <div class="kopf">Zeit ist um!</div>
+    <div class="ergebnis">
+      <div>
+        <div class="grosszahl"><span id="ePunkte">0</span><small>Punkte</small></div>
+        <div class="werte">
+          <div><b id="eFische">0</b><span>Fische gefangen</span></div>
+          <div><b id="eWuerfe">0</b><span>Würfe</span></div>
+          <div><b id="eQuote">0 %</b><span>Trefferquote</span></div>
+        </div>
+        <p class="platz" id="ePlatz"></p>
+      </div>
+      <div class="liste" id="endListe"></div>
+    </div>
+    <div class="knopfzeile">
+      <button class="los" id="nochmalKnopf">Nochmal</button>
+      <button class="zweit" id="startKnopf">Zum Start</button>
+    </div>
+  </div>
+</div>
+
+<!-- Pause -->
+<div class="seite" id="pauseSeite" hidden>
+  <div class="karte pausekarte">
+    <h2>Pause</h2>
+    <button class="los" id="weiterKnopf">Weiter</button>
+  </div>
+</div>
+
+<div id="countdown" hidden><span id="cdZahl">3</span></div>
+<div class="fuss">© 2026 | Pascal Deneaux | IGS Edigheim</div>
+<div id="selbsttest" hidden></div>
+
+<script>
+'use strict';
+(() => {
+
+// =====================================================================
+// Zufall, Hilfsfunktionen
+// =====================================================================
+const PARAM = new URLSearchParams(location.search);
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const rnd = mulberry32(PARAM.has('seed') ? (+PARAM.get('seed') || 1) : (Math.random() * 1e9) | 0);
+const zuf = (a, b) => a + (b - a) * rnd();
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const glatt = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const winkelDiff = (a, b) => { let d = (a - b) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
+const v3 = (x, y, z) => ({ x, y, z });
+const sub = (a, b) => v3(a.x - b.x, a.y - b.y, a.z - b.z);
+const add = (a, b) => v3(a.x + b.x, a.y + b.y, a.z + b.z);
+const mul = (a, s) => v3(a.x * s, a.y * s, a.z * s);
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const laenge = a => Math.hypot(a.x, a.y, a.z);
+const norm = a => mul(a, 1 / laenge(a));
+const kreuz = (a, b) => v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+
+// Wertrauschen für Landschaft und Seegrund
+function hash(ix, iy) {
+  let h = Math.imul(ix | 0, 374761393) ^ Math.imul(iy | 0, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function rausch(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+function fbm(x, y, okt) {
+  let s = 0, amp = 0.5, f = 1, n = 0;
+  for (let i = 0; i < okt; i++) { s += amp * rausch(x * f, y * f); n += amp; amp *= 0.5; f *= 2.03; }
+  return s / n;
+}
+
+// =====================================================================
+// Welt und Kamera (Meter; x nach rechts, y vom Steg weg, z nach oben, Wasser bei z = 0)
+// =====================================================================
+const N_WASSER = 1.33;
+const AUGE = v3(0, 0, 2.6);                     // Auge 2,6 m über dem Wasser (hoher Steg)
+const HAND = v3(0, 0.22, 2.05);                 // Wurfhand unten in der Mitte
+const NEIGUNG = 26 * Math.PI / 180;
+const HALB_FOV = 30 * Math.PI / 180;
+const GRUND_A = 0.5, GRUND_B = 0.22;            // Seegrund: Tiefe = A + B·y
+const UFER_DIST = 120;                          // gegenüberliegendes Ufer
+const Y_MIN = 2.2, Y_MAX = 7.4;                 // Schwimmbereich der Fische
+const WASSERFARBE = [24, 88, 100];
+const ABSORB = [0.42, 0.17, 0.14];              // pro Meter Weg im Wasser
+const SPEERLAENGE = 2.6;
+const grundTiefe = y => GRUND_A + GRUND_B * y;
+
+const VOR = v3(0, Math.cos(NEIGUNG), -Math.sin(NEIGUNG));
+const OBEN = v3(0, Math.sin(NEIGUNG), Math.cos(NEIGUNG));
+let W = 0, H = 0, F = 1, CX = 0, CY = 0, RS = 1, HORIZONT_Y = 0;
+
+// geradliniger Sehstrahl: Weltpunkt → Bildschirm
+function projiziere(p) {
+  const dx = p.x - AUGE.x, dy = p.y - AUGE.y, dz = p.z - AUGE.z;
+  const zc = dy * VOR.y + dz * VOR.z;
+  if (zc < 0.03) return null;
+  return { x: CX + F * dx / zc, y: CY - F * (dy * OBEN.y + dz * OBEN.z) / zc, d: zc };
+}
+// Bildschirm → Richtung des Sehstrahls
+function sehstrahl(sx, sy) {
+  const a = (sx - CX) / F, b = -(sy - CY) / F;
+  return norm(v3(a, VOR.y + b * OBEN.y, VOR.z + b * OBEN.z));
+}
+
+// =====================================================================
+// Lichtbrechung
+// =====================================================================
+// Hinweg (vom Auge aus): Richtung d (nach unten) wird an der Oberfläche gebrochen.
+function brich(d) {
+  const eta = 1 / N_WASSER, cosi = -d.z, k = 1 - eta * eta * (1 - cosi * cosi);
+  return v3(eta * d.x, eta * d.y, eta * d.z + (eta * cosi - Math.sqrt(k)));
+}
+// Rückweg: Über welchen Punkt der Oberfläche gelangt Licht von P (unter Wasser) ins Auge?
+// Gesucht in der senkrechten Ebene durch Auge und P: sin α_Luft = n · sin β_Wasser (Bisektion).
+function oberflaechenpunkt(p) {
+  const dx = p.x - AUGE.x, dy = p.y - AUGE.y, R = Math.hypot(dx, dy), d = -p.z, h = AUGE.z;
+  if (R < 1e-9) return { x: AUGE.x, y: AUGE.y, z: 0, xs: 0, R: 0, d };
+  let lo = 0, hi = R;
+  for (let i = 0; i < 42; i++) {
+    const x = (lo + hi) / 2;
+    const f = x / Math.hypot(x, h) - N_WASSER * (R - x) / Math.hypot(R - x, d);
+    if (f > 0) hi = x; else lo = x;
+  }
+  const xs = (lo + hi) / 2;
+  return { x: AUGE.x + dx * xs / R, y: AUGE.y + dy * xs / R, z: 0, xs, R, d };
+}
+// Wo auf dem Bildschirm sieht man den Punkt P? Unter Wasser: dort, wohin der gebrochene Sehstrahl zeigt.
+function scheinbar(p) {
+  if (p.z >= 0) return projiziere(p);
+  const s = oberflaechenpunkt(p);
+  const q = projiziere(s);
+  if (!q) return null;
+  // Entfernung des scheinbaren Bildes (Schulbuchkonstruktion: senkrecht über dem Gegenstand) für die Größe
+  const zA = -AUGE.z * (s.R - s.xs) / Math.max(s.xs, 1e-6);
+  const zc = (p.y - AUGE.y) * VOR.y + (zA - AUGE.z) * VOR.z;
+  q.d = Math.max(zc, 0.05);
+  q.weg = Math.hypot(s.R - s.xs, s.d);   // Lichtweg im Wasser
+  return q;
+}
+const geradeaus = p => { const q = projiziere(p); if (q) q.weg = 0; return q; };
+function durchlass(weg) { weg = weg || 0; return [Math.exp(-ABSORB[0] * weg), Math.exp(-ABSORB[1] * weg), Math.exp(-ABSORB[2] * weg)]; }
+function toene(c, T, a) {
+  const r = c[0] * T[0] + WASSERFARBE[0] * (1 - T[0]);
+  const g = c[1] * T[1] + WASSERFARBE[1] * (1 - T[1]);
+  const b = c[2] * T[2] + WASSERFARBE[2] * (1 - T[2]);
+  return `rgba(${r | 0},${g | 0},${b | 0},${a === undefined ? 1 : a})`;
+}
+const KLAR = [1, 1, 1];
+
+// =====================================================================
+// Hintergrund: Himmel, Ufer, Seegrund (Strahlverfolgung pro Bildpunkt)
+// =====================================================================
+// Himmel, Hügel, Baumreihe und Uferstreifen; px = Winkelgröße eines Bildpunkts (für weiche Kanten)
+function umgebung(d, einfach, px) {
+  const el = d.z, az = Math.atan2(d.x, d.y);
+  const e = px || 0.001;
+  const ufer = -AUGE.z / UFER_DIST;
+  const baeume = ufer + 0.014 + 0.018 * fbm(az * 9 + 1.3, 2.2, 3) + 0.006 * rausch(az * 95, 5.5);
+  const huegel = 0.045 + 0.055 * fbm(az * 1.7 + 3.1, 0.7, 4);
+  const streifen = [112, 136, 78];
+  const n1 = einfach ? 0.5 : rausch(az * 160, el * 500);
+  const tb = clamp((el - ufer) / (baeume - ufer), 0, 1);
+  const baum = [34 + n1 * 22 - tb * 8, 66 + n1 * 30 - tb * 6, 40 + n1 * 14];
+  const th = clamp((el - baeume) / (huegel - baeume + 1e-6), 0, 1);
+  const n2 = einfach ? 0.5 : fbm(az * 22, el * 70, 2);
+  const berg = mix([96, 128, 112], [138, 166, 168], clamp(th * 0.5 + n2 * 0.35, 0, 1));
+  const himmel = himmelFarbe(d, el, einfach);
+  // von oben nach unten: Himmel → Hügel → Bäume → Uferstreifen, jeweils mit weichem Übergang
+  let c = huegel > baeume ? mix(berg, himmel, glatt(-e, e, el - huegel)) : himmel;
+  c = mix(baum, c, glatt(-e, e, el - baeume));
+  return mix(streifen, c, glatt(-e, e, el - ufer - 0.0028));
+}
+function himmelFarbe(d, el, einfach) {
+  const t = Math.pow(clamp(el / 0.6, 0, 1), 0.6);
+  let c = mix([214, 233, 242], [86, 148, 214], t);
+  if (!einfach && el > 0.012) {
+    const u = d.x / el, v = d.y / el;
+    const w = fbm(u * 0.32 + 11, v * 0.32, 5);
+    const k = glatt(0.5, 0.72, w) * clamp((el - 0.012) * 14, 0, 1);
+    c = mix(c, [252, 252, 253], k * 0.9);
+  }
+  return c;
+}
+
+function grundTextur(x, y, tiefe, fp) {
+  const n = fbm(x * 1.3, y * 1.3, 3);
+  const korn = fp < 0.02 ? (hash(Math.floor(x * 90), Math.floor(y * 90)) - 0.5) * 0.12 * (1 - fp / 0.02) : 0;
+  const f = 0.86 + 0.24 * n + korn;
+  let c = [204 * f, 188 * f, 142 * f];
+  // Pflanzenflecken
+  const w = fbm(x * 0.32 + 20, y * 0.32 + 7, 4);
+  const pw = glatt(0.57, 0.66, w);
+  if (pw > 0) {
+    const st = rausch(x * 13, y * 3.2);
+    c = mix(c, [84 + 34 * st, 116 + 40 * st, 62 + 16 * st], pw * 0.7);
+  }
+  // Kiesel (nur wo sie im Bild noch auflösbar sind)
+  if (fp < 0.07) {
+    const cs = 0.2, ix = Math.floor(x / cs), iy = Math.floor(y / cs);
+    let best = null;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const cx = ix + i, cy = iy + j;
+      if (hash(cx * 3 + 1, cy * 7 + 2) > 0.17) continue;
+      const px = (cx + hash(cx + 11, cy)) * cs, py = (cy + hash(cx, cy + 17)) * cs;
+      const rad = cs * (0.2 + 0.38 * hash(cx + 5, cy + 9));
+      const ex = (x - px) / rad, ey = (y - py) / (rad * 0.8), dd = ex * ex + ey * ey;
+      if (dd < 1.4 && (!best || dd < best.dd)) best = { dd, h: hash(cx + 23, cy + 29), ex, ey };
+    }
+    if (best) {
+      const sicht = 1 - fp / 0.07;
+      if (best.dd < 1) {
+        const basis = best.h < 0.33 ? [160, 150, 132] : best.h < 0.66 ? [178, 158, 124] : [138, 134, 126];
+        const s = 0.8 + 0.3 * (1 - best.dd) - 0.1 * (best.ex - best.ey);
+        c = mix(c, [basis[0] * s, basis[1] * s, basis[2] * s], sicht * 0.85);
+      } else {
+        const s = 0.86 + 0.14 * (best.dd - 1) / 0.4;
+        c = mix(c, [c[0] * s, c[1] * s, c[2] * s], sicht);
+      }
+    }
+  }
+  // Lichtnetz der Wellen auf dem Grund
+  const k1 = 1 - Math.abs(2 * rausch(x * 2.1 + 3, y * 2.1) - 1);
+  const k2 = 1 - Math.abs(2 * rausch(x * 3.6, y * 3.6 + 9) - 1);
+  const kaus = (Math.pow(k1, 7) * 0.75 + Math.pow(k2, 9) * 0.5) * clamp(1 - fp / 0.12, 0.25, 1);
+  const hell = (1 + kaus * 0.6 * Math.exp(-0.25 * tiefe)) * Math.exp(-0.06 * tiefe);
+  return [c[0] * hell, c[1] * hell, c[2] * hell];
+}
+
+let hgCan = null, spCan = null;       // fertige Ebenen: Hintergrund, Spiegelung
+let hgJob = null;
+function starteHintergrund(maxBreite) {
+  const k = Math.min(1, maxBreite / W);
+  const bw = Math.max(32, Math.round(W * k)), bh = Math.max(18, Math.round(H * k));
+  hgJob = { k, bw, bh, py: 0, a: new ImageData(bw, bh), b: new ImageData(bw, bh), fk: F * k, ziel: maxBreite };
+}
+function hintergrundZeile(job) {
+  const { k, bw, a, b, fk } = job, py = job.py;
+  for (let px = 0; px < bw; px++) {
+    const d = sehstrahl((px + 0.5) / k, (py + 0.5) / k);
+    const i = (py * bw + px) * 4;
+    const tW = d.z < 0 ? AUGE.z / -d.z : Infinity;
+    let c, ra = 0, rc = null;
+    if (tW > UFER_DIST) {
+      c = umgebung(d, false, 1.2 / fk);
+    } else {
+      const sx = AUGE.x + d.x * tW, sy = AUGE.y + d.y * tW;
+      const t = brich(d);
+      const s = -(GRUND_A + GRUND_B * sy) / (t.z + GRUND_B * t.y);
+      const bx = sx + t.x * s, by = sy + t.y * s;
+      const fp = (tW + s * 1.1) / fk;
+      c = grundTextur(bx, by, grundTiefe(by), fp);
+      const T = durchlass(s);
+      c = [c[0] * T[0] + WASSERFARBE[0] * (1 - T[0]), c[1] * T[1] + WASSERFARBE[1] * (1 - T[1]), c[2] * T[2] + WASSERFARBE[2] * (1 - T[2])];
+      const cosi = -d.z, R = 0.02 + 0.98 * Math.pow(1 - cosi, 5);
+      ra = clamp(R * 1.1 + 0.035, 0, 1);
+      rc = umgebung(v3(d.x, d.y, -d.z), ra < 0.06, 1.2 / fk);
+    }
+    a.data[i] = c[0]; a.data[i + 1] = c[1]; a.data[i + 2] = c[2]; a.data[i + 3] = 255;
+    if (rc) { b.data[i] = rc[0]; b.data[i + 1] = rc[1]; b.data[i + 2] = rc[2]; b.data[i + 3] = ra * 255; }
+  }
+  job.py++;
+}
+function arbeiteHintergrund(budget) {
+  if (!hgJob) return;
+  const t0 = performance.now();
+  while (hgJob.py < hgJob.bh && performance.now() - t0 < budget) hintergrundZeile(hgJob);
+  if (hgJob.py >= hgJob.bh) {
+    const fertig = hgJob; hgJob = null;
+    const c1 = document.createElement('canvas'), c2 = document.createElement('canvas');
+    c1.width = c2.width = fertig.bw; c1.height = c2.height = fertig.bh;
+    c1.getContext('2d').putImageData(fertig.a, 0, 0);
+    c2.getContext('2d').putImageData(fertig.b, 0, 0);
+    hgCan = c1; spCan = c2;
+    if (fertig.ziel < 1000) starteHintergrund(1150);   // erst grob, dann fein
+  }
+}
+
+// =====================================================================
+// Fische
+// =====================================================================
+const ARTEN = {
+  barsch:  { name: 'Barsch',   punkte: 1, len: [0.46, 0.54], breite: 0.13, tempo: 0.22, gewicht: 0.38, kopf: 'spitz',
+             ruecken: [56, 84, 44], flanke: [150, 168, 92], flosse: [222, 104, 52], muster: 'streifen', amp: 0.17 },
+  rotauge: { name: 'Rotauge',  punkte: 2, len: [0.40, 0.46], breite: 0.12, tempo: 0.42, gewicht: 0.32, kopf: 'spitz',
+             ruecken: [70, 96, 118], flanke: [226, 232, 236], flosse: [226, 58, 44], muster: 'keins', amp: 0.19 },
+  hecht:   { name: 'Hecht',    punkte: 3, len: [0.78, 0.92], breite: 0.075, tempo: 0.10, gewicht: 0.2, kopf: 'breit',
+             ruecken: [66, 82, 42], flanke: [136, 150, 86], flosse: [126, 112, 58], muster: 'flecken', amp: 0.12, sprint: true, max: 2 },
+  orfe:    { name: 'Goldorfe', punkte: 5, len: [0.46, 0.52], breite: 0.12, tempo: 0.32, gewicht: 0.1, kopf: 'spitz',
+             ruecken: [226, 108, 26], flanke: [255, 184, 74], flosse: [255, 148, 60], muster: 'punkte', amp: 0.18, max: 1 },
+};
+const HECHT_FLECKEN = Array.from({ length: 22 }, (_, i) => [0.18 + 0.68 * hash(i, 3), (hash(i, 7) * 2 - 1) * 0.75]);
+const ORFE_PUNKTE = Array.from({ length: 7 }, (_, i) => [0.04 + 0.2 * hash(i, 13), (hash(i, 19) * 2 - 1) * 0.6]);
+
+function breiteBei(art, q) {
+  const B = art.breite;
+  if (art.kopf === 'breit') {
+    if (q < 0.2) return B * (0.55 + 0.45 * Math.sqrt(q / 0.2));
+    if (q < 0.58) return B;
+    return B * (1 - 0.76 * Math.pow((q - 0.58) / 0.34, 1.2));
+  }
+  if (q < 0.28) return B * Math.pow(Math.sin(q / 0.28 * Math.PI / 2), 0.75);
+  return B * (1 - 0.8 * Math.pow((q - 0.28) / 0.64, 1.4));
+}
+
+// Fisch von oben, in eigenen Koordinaten: u längs (Schnauze bei +0,5), v quer; Einheit = Fischlänge
+function zeichneFischKoerper(ctx, art, phase, amp, T, alpha) {
+  const off = q => amp * Math.sin(phase - 5.5 * q) * q * q;
+  const farbe = (c, a) => toene(c, T, (a === undefined ? 1 : a) * alpha);
+  const dunkler = (c, f) => [c[0] * f, c[1] * f, c[2] * f];
+  // Schwanzflosse
+  const qb = 0.9, ob = off(qb), ot = off(1.1), ub = 0.5 - qb;
+  const kipp = (ot - ob) * 0.6;
+  ctx.fillStyle = farbe(mix(art.flosse, art.ruecken, 0.35), 0.9);
+  ctx.beginPath();
+  ctx.moveTo(ub + 0.01, ob + 0.022);
+  ctx.quadraticCurveTo(ub - 0.08, ob + 0.05 + kipp * 0.5, ub - 0.18, ot + 0.115);
+  ctx.quadraticCurveTo(ub - 0.12, ot + 0.03, ub - 0.105, ot);
+  ctx.quadraticCurveTo(ub - 0.12, ot - 0.03, ub - 0.18, ot - 0.115);
+  ctx.quadraticCurveTo(ub - 0.08, ob - 0.05 + kipp * 0.5, ub + 0.01, ob - 0.022);
+  ctx.closePath(); ctx.fill();
+  // Brust- und Bauchflossen
+  const flossenSchlag = Math.sin(phase * 0.8) * 0.25;
+  ctx.fillStyle = farbe(art.flosse, 0.75);
+  for (const [q, rx, ry, w0] of [[0.27, 0.075, 0.026, 0.75], [0.52, 0.05, 0.018, 0.9]]) {
+    const o = off(q), w = breiteBei(art, q);
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.translate(0.5 - q - 0.03, o + s * (w + rx * 0.45));
+      ctx.rotate(s * (w0 + flossenSchlag * s));
+      ctx.beginPath(); ctx.ellipse(-rx * 0.4, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+  // Körper
+  const B = art.breite;
+  const gr = ctx.createLinearGradient(0, -B, 0, B);
+  gr.addColorStop(0, farbe(art.flanke)); gr.addColorStop(0.5, farbe(art.ruecken)); gr.addColorStop(1, farbe(art.flanke));
+  ctx.fillStyle = gr;
+  ctx.beginPath();
+  ctx.moveTo(0.5 + (art.kopf === 'breit' ? 0.012 : 0), off(0));
+  const SCHRITTE = 20;
+  for (let i = 1; i <= SCHRITTE; i++) { const q = 0.92 * i / SCHRITTE; ctx.lineTo(0.5 - q, off(q) + breiteBei(art, q)); }
+  for (let i = SCHRITTE; i >= 1; i--) { const q = 0.92 * i / SCHRITTE; ctx.lineTo(0.5 - q, off(q) - breiteBei(art, q)); }
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = farbe(dunkler(art.ruecken, 0.35), 0.45); ctx.lineWidth = 0.012; ctx.lineJoin = 'round';
+  ctx.stroke();
+  // Muster
+  if (art.muster === 'streifen') {
+    ctx.strokeStyle = farbe(dunkler(art.ruecken, 0.45), 0.6); ctx.lineWidth = 0.026; ctx.lineCap = 'round';
+    for (const q of [0.3, 0.41, 0.52, 0.63, 0.73]) {
+      const o = off(q), w = breiteBei(art, q) * 0.88;
+      ctx.beginPath(); ctx.moveTo(0.5 - q + 0.012, o - w); ctx.quadraticCurveTo(0.5 - q - 0.015, o, 0.5 - q + 0.012, o + w); ctx.stroke();
+    }
+  } else if (art.muster === 'flecken') {
+    ctx.fillStyle = farbe([214, 214, 150], 0.55);
+    for (const [q, vr] of HECHT_FLECKEN) { ctx.beginPath(); ctx.ellipse(0.5 - q, off(q) + vr * breiteBei(art, q), 0.016, 0.008, 0, 0, Math.PI * 2); ctx.fill(); }
+  } else if (art.muster === 'punkte') {
+    ctx.fillStyle = farbe([90, 40, 20], 0.55);
+    for (const [q, vr] of ORFE_PUNKTE) { ctx.beginPath(); ctx.arc(0.5 - q, off(q) + vr * breiteBei(art, q), 0.007, 0, Math.PI * 2); ctx.fill(); }
+  }
+  // Rückenlinie und Rückenflosse
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = farbe(dunkler(art.ruecken, 0.55), 0.55); ctx.lineWidth = 0.018;
+  ctx.beginPath();
+  for (let i = 0; i <= 14; i++) { const q = 0.08 + 0.8 * i / 14; i ? ctx.lineTo(0.5 - q, off(q)) : ctx.moveTo(0.5 - q, off(q)); }
+  ctx.stroke();
+  ctx.strokeStyle = farbe(dunkler(mix(art.flosse, art.ruecken, 0.5), 0.7), 0.7); ctx.lineWidth = 0.032;
+  ctx.beginPath();
+  for (let i = 0; i <= 8; i++) { const q = 0.32 + 0.3 * i / 8; i ? ctx.lineTo(0.5 - q, off(q)) : ctx.moveTo(0.5 - q, off(q)); }
+  ctx.stroke();
+  // Glanz
+  ctx.strokeStyle = `rgba(255,255,255,${0.22 * alpha * T[1]})`; ctx.lineWidth = 0.012;
+  ctx.beginPath();
+  for (let i = 0; i <= 10; i++) { const q = 0.12 + 0.55 * i / 10; const y = off(q) - breiteBei(art, q) * 0.45; i ? ctx.lineTo(0.5 - q, y) : ctx.moveTo(0.5 - q, y); }
+  ctx.stroke();
+  // Augen
+  const qa = art.kopf === 'breit' ? 0.13 : 0.1, oa = off(qa), wa = breiteBei(art, qa) * 0.82;
+  for (const s of [-1, 1]) {
+    ctx.fillStyle = farbe([236, 214, 140], alpha);
+    ctx.beginPath(); ctx.arc(0.5 - qa, oa + s * wa, 0.019, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = farbe([16, 20, 18], alpha);
+    ctx.beginPath(); ctx.arc(0.5 - qa + 0.003, oa + s * (wa + 0.004), 0.011, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// Affine Abbildung des Fisches auf den Bildschirm (Mitte, Schnauze, Flanke einzeln abgebildet)
+function fischRahmen(f, abb, z) {
+  const ax = Math.cos(f.kurs), ay = Math.sin(f.kurs);
+  const C = v3(f.x, f.y, z === undefined ? f.z : z);
+  const c = abb(C);
+  const n = abb(v3(C.x + ax * f.len * 0.5, C.y + ay * f.len * 0.5, C.z));
+  const s = abb(v3(C.x - ay * f.len * 0.5, C.y + ax * f.len * 0.5, C.z));
+  if (!c || !n || !s) return null;
+  return { c, a: 2 * (n.x - c.x), b: 2 * (n.y - c.y), cc: 2 * (s.x - c.x), dd: 2 * (s.y - c.y) };
+}
+
+// Nur der Umriss (für die Übungshilfe)
+function fischUmriss(ctx, art, phase, amp) {
+  const off = q => amp * Math.sin(phase - 5.5 * q) * q * q;
+  ctx.beginPath();
+  ctx.moveTo(0.5, off(0));
+  for (let i = 1; i <= 20; i++) { const q = 0.92 * i / 20; ctx.lineTo(0.5 - q, off(q) + breiteBei(art, q)); }
+  const ot = off(1.1);
+  ctx.lineTo(-0.6, ot + 0.115); ctx.lineTo(-0.525, ot); ctx.lineTo(-0.6, ot - 0.115);
+  for (let i = 20; i >= 1; i--) { const q = 0.92 * i / 20; ctx.lineTo(0.5 - q, off(q) - breiteBei(art, q)); }
+  ctx.closePath();
+}
+
+let fische = [];
+let nachschub = [];        // Zeitpunkte für neue Fische
+function waehleArt() {
+  const moeglich = Object.values(ARTEN).filter(a => !a.max || fische.filter(f => f.art === a).length < a.max);
+  const summe = moeglich.reduce((s, a) => s + a.gewicht, 0);
+  let r = rnd() * summe;
+  for (const a of moeglich) { r -= a.gewicht; if (r <= 0) return a; }
+  return moeglich[0];
+}
+function imSichtfeld(p, rand) {
+  return p && p.x > W * rand && p.x < W * (1 - rand) && p.y > H * 0.3 && p.y < H * 0.9;
+}
+function neuerFisch(sofort) {
+  const art = waehleArt();
+  let x = 0, y = 4, tiefe = 0.6;
+  for (let i = 0; i < 60; i++) {
+    y = zuf(Y_MIN + 0.2, Y_MAX - 0.3);
+    x = zuf(-4.5, 4.5);
+    tiefe = zuf(0.3, Math.min(1.5, grundTiefe(y) - 0.2));
+    const p = scheinbar(v3(x, y, -tiefe));
+    const frei = fische.every(g => Math.hypot(g.x - x, g.y - y) > 0.8);
+    if (imSichtfeld(p, 0.1) && frei) break;
+  }
+  const f = {
+    art, len: zuf(art.len[0], art.len[1]), x, y, z: -tiefe,
+    kurs: zuf(0, Math.PI * 2), dreh: 0, tempo: art.tempo, faktor: zuf(0.8, 1.2),
+    zielTiefe: tiefe, zWechsel: zuf(2, 7), phase: zuf(0, 6),
+    zustand: 'schwimmt', alpha: sofort ? 1 : 0, flucht: 0, fluchtVon: null,
+    sprint: 0, sprintPause: zuf(1.5, 5), eingefroren: false, bild: null,
+  };
+  f.bild = scheinbar(v3(f.x, f.y, f.z));
+  fische.push(f);
+  return f;
+}
+function bewegeFisch(f, dt) {
+  if (f.zustand === 'gefangen') { f.phase += dt * 26; return; }
+  if (f.eingefroren) { f.phase += dt * 5; return; }
+  f.alpha = Math.min(1, f.alpha + dt * 0.9);
+  f.dreh = clamp(f.dreh + (rnd() - 0.5) * dt * 1.8 - f.dreh * dt * 0.4, -0.7, 0.7);
+  let soll = null;
+  const p = f.bild;
+  const draussen = f.y < Y_MIN || f.y > Y_MAX || !p || p.x < W * 0.07 || p.x > W * 0.93 || p.y < H * 0.27 || p.y > H * 0.93;
+  if (draussen) soll = Math.atan2(4.6 - f.y, 0 - f.x);
+  if (f.flucht > 0) { f.flucht -= dt; if (!draussen) soll = Math.atan2(f.y - f.fluchtVon.y, f.x - f.fluchtVon.x); }
+  if (soll !== null) f.kurs += clamp(winkelDiff(soll, f.kurs), -2.6 * dt, 2.6 * dt);
+  else f.kurs += f.dreh * dt;
+  // Abstand zu anderen Fischen
+  for (const g of fische) {
+    if (g === f || g.zustand !== 'schwimmt') continue;
+    const dx = f.x - g.x, dy = f.y - g.y, d = Math.hypot(dx, dy);
+    if (d < 0.45 && Math.abs(f.z - g.z) < 0.35) {
+      f.kurs += clamp(winkelDiff(Math.atan2(dy, dx), f.kurs), -1.2 * dt, 1.2 * dt);
+    }
+  }
+  let ziel = f.art.tempo * f.faktor;
+  if (f.art.sprint) {
+    f.sprint -= dt;
+    if (f.sprint < -f.sprintPause) { f.sprint = 0.55; f.sprintPause = zuf(2.5, 6); }
+    if (f.sprint > 0) ziel = 1.15;
+  }
+  if (f.flucht > 0) ziel = Math.max(ziel, 1.05);
+  f.tempo += (ziel - f.tempo) * Math.min(1, dt * 3.2);
+  f.x += Math.cos(f.kurs) * f.tempo * dt;
+  f.y += Math.sin(f.kurs) * f.tempo * dt;
+  if ((f.zWechsel -= dt) < 0) { f.zWechsel = zuf(3, 8); f.zielTiefe = zuf(0.3, Math.min(1.5, grundTiefe(f.y) - 0.18)); }
+  const maxTiefe = grundTiefe(f.y) - 0.15;
+  f.zielTiefe = Math.min(f.zielTiefe, maxTiefe);
+  const tiefe = -f.z;
+  f.z = -clamp(tiefe + clamp(f.zielTiefe - tiefe, -0.12 * dt, 0.12 * dt), 0.25, maxTiefe);
+  f.phase += dt * (4.5 + f.tempo * 18);
+}
+
+// =====================================================================
+// Speer, Treffer
+// =====================================================================
+function segSeg(p1, q1, p2, q2) {
+  const d1 = sub(q1, p1), d2 = sub(q2, p2), r = sub(p1, p2);
+  const a = dot(d1, d1), e = dot(d2, d2), f = dot(d2, r), c = dot(d1, r), b = dot(d1, d2);
+  const den = a * e - b * b;
+  let s = den > 1e-12 ? clamp((b * f - c * e) / den, 0, 1) : 0;
+  let t = (b * s + f) / e;
+  if (t < 0) { t = 0; s = clamp(-c / a, 0, 1); }
+  else if (t > 1) { t = 1; s = clamp((b - c) / a, 0, 1); }
+  return { dist: laenge(sub(add(p1, mul(d1, s)), add(p2, mul(d2, t)))), s };
+}
+// Der Speer fliegt geradlinig entlang des Sehstrahls d. Getroffen wird die echte Lage der Fische.
+function trefferTest(d, liste) {
+  const tS = AUGE.z / -d.z;
+  const tB = -(AUGE.z + GRUND_A) / (d.z + GRUND_B * d.y);
+  const P0 = add(AUGE, mul(d, tS)), P1 = add(AUGE, mul(d, tB));
+  let best = null;
+  for (const f of liste) {
+    if (f.zustand !== 'schwimmt' || f.alpha < 0.5 || f.eingefroren) continue;
+    const ax = Math.cos(f.kurs), ay = Math.sin(f.kurs);
+    const N = v3(f.x + ax * f.len * 0.5, f.y + ay * f.len * 0.5, f.z);
+    const S = v3(f.x - ax * f.len * 0.56, f.y - ay * f.len * 0.56, f.z);
+    const r = segSeg(P0, P1, S, N);
+    const grenze = f.art.breite * f.len + 0.045;
+    if (r.dist < grenze && (!best || r.s < best.s)) best = { f, s: r.s, dist: r.dist };
+  }
+  return { best, tEnde: best ? tS + best.s * (tB - tS) : tB };
+}
+
+let speere = [];
+let cooldown = 0;
+function speerPunkt(sp, s) { return add(HAND, mul(sp.u, s)); }
+function wirf(sx, sy) {
+  const d = sehstrahl(sx, sy);
+  if (d.z > -0.06) return false;
+  if (cooldown > 0 || speere.filter(s => s.phase !== 'zurueck').length >= 3) return false;
+  cooldown = 0.42;
+  spiel.wuerfe++;
+  const t = trefferTest(d, fische);
+  const ende = add(AUGE, mul(d, t.tEnde));
+  if (t.best) t.best.f.eingefroren = true;
+  const weg = sub(ende, HAND);
+  speere.push({ u: norm(weg), sEnde: laenge(weg), sSpitze: 0.9, phase: 'flug', zeit: 0, fisch: t.best ? t.best.f : null, getaucht: false, ende });
+  Ton.wusch();
+  anzeigeAktualisieren();
+  return true;
+}
+function bewegeSpeere(dt) {
+  for (const sp of speere) {
+    const vorher = speerPunkt(sp, sp.sSpitze).z;
+    if (sp.phase === 'flug') {
+      sp.sSpitze = Math.min(sp.sEnde, sp.sSpitze + 17 * dt);
+      if (sp.sSpitze >= sp.sEnde) {
+        sp.phase = 'steckt'; sp.zeit = 0;
+        if (sp.fisch) fang(sp); else fehlwurf(sp);
+      }
+    } else if (sp.phase === 'steckt') {
+      sp.zeit += dt;
+      if (sp.zeit > (sp.fisch ? 0.28 : 0.5)) sp.phase = 'zurueck';
+    } else {
+      sp.sSpitze -= 7.5 * dt;
+      if (sp.sSpitze <= 0.9) sp.weg = true;
+    }
+    const spitze = speerPunkt(sp, sp.sSpitze);
+    if (vorher >= 0 && spitze.z < 0 && !sp.getaucht) {
+      sp.getaucht = true;
+      const s = speerPunkt(sp, HAND.z / -sp.u.z);
+      platsch(s, 1);
+    }
+    if (vorher < 0 && spitze.z >= 0 && sp.phase === 'zurueck') {
+      const s = speerPunkt(sp, HAND.z / -sp.u.z);
+      spritzer(s, sp.fisch ? 10 : 5, 0.7);
+      ringe.push({ x: s.x, y: s.y, t: 0, max: 0.6 });
+    }
+    if (sp.fisch && sp.fisch.zustand === 'gefangen') {   // erst nach dem Treffer am Speer
+      const f = sp.fisch, m = speerPunkt(sp, sp.sSpitze - 0.04);
+      f.x = m.x; f.y = m.y; f.z = m.z;
+      // kurz vor der Hand ausblenden (landet im Korb)
+      f.alpha = sp.phase === 'zurueck' ? clamp((sp.sSpitze - 1.35) / 0.8, 0, 1) : 1;
+      if (sp.weg) { fische = fische.filter(g => g !== f); nachschub.push(1.0); }
+    }
+  }
+  speere = speere.filter(sp => !sp.weg);
+}
+function fang(sp) {
+  const f = sp.fisch;
+  f.zustand = 'gefangen'; f.eingefroren = false;
+  const entf = f.y - AUGE.y;                      // Abstand vom Steg
+  const bonus = entf >= 5.2 ? 2 : entf >= 3.6 ? 1 : 0;
+  const p = f.art.punkte + bonus;
+  spiel.punkte += p; spiel.treffer++;
+  const q = scheinbar(v3(f.x, f.y, f.z));
+  if (q) texte.push({ x: q.x, y: q.y, text: '+' + p, t: 0, klein: bonus ? 'weit!' : '' });
+  Ton.pling(p);
+  anzeigeAktualisieren(true);
+  for (let i = 0; i < 6; i++) blasen.push({ x: f.x + zuf(-0.06, 0.06), y: f.y + zuf(-0.06, 0.06), z: f.z, r: zuf(0.008, 0.02), t: 0, w: zuf(0, 6) });
+}
+function fehlwurf(sp) {
+  const e = sp.ende;
+  const amGrund = e.z <= -grundTiefe(e.y) + 0.02;
+  if (amGrund) for (let i = 0; i < 12; i++) sand.push({ x: e.x + zuf(-0.08, 0.08), y: e.y + zuf(-0.08, 0.08), z: e.z + 0.02, vx: zuf(-0.15, 0.15), vy: zuf(-0.15, 0.15), vz: zuf(0.05, 0.22), r: zuf(0.03, 0.07), t: 0 });
+  for (let i = 0; i < 7; i++) {
+    const s = sp.sEnde - zuf(0, 0.6);
+    const p = speerPunkt(sp, s);
+    if (p.z < -0.05) blasen.push({ x: p.x, y: p.y, z: p.z, r: zuf(0.006, 0.018), t: 0, w: zuf(0, 6) });
+  }
+  Ton.blubb();
+}
+
+// =====================================================================
+// Effekte
+// =====================================================================
+let ringe = [], tropfen = [], blasen = [], sand = [], texte = [];
+function platsch(s, staerke) {
+  ringe.push({ x: s.x, y: s.y, t: 0, max: 1.0 }, { x: s.x, y: s.y, t: -0.18, max: 0.8 });
+  spritzer(s, 16, staerke);
+  Ton.platsch();
+  for (const f of fische) {
+    if (f.zustand !== 'schwimmt' || f.eingefroren) continue;
+    if (Math.hypot(f.x - s.x, f.y - s.y) < 1.4) { f.flucht = zuf(0.8, 1.3); f.fluchtVon = s; }
+  }
+}
+function spritzer(s, n, staerke) {
+  for (let i = 0; i < n; i++) {
+    const w = zuf(0, Math.PI * 2), v = zuf(0.3, 1.1) * staerke;
+    tropfen.push({ x: s.x, y: s.y, z: 0.01, vx: Math.cos(w) * v, vy: Math.sin(w) * v, vz: zuf(1.4, 3.2) * staerke, r: zuf(0.008, 0.02) });
+  }
+}
+function bewegeEffekte(dt) {
+  for (const r of ringe) r.t += dt;
+  ringe = ringe.filter(r => r.t < 1.5);
+  for (const d of tropfen) { d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.vz -= 9.8 * dt; }
+  tropfen = tropfen.filter(d => d.z > 0);
+  for (const b of blasen) { b.t += dt; b.z += (0.35 + b.r * 10) * dt; b.x += Math.sin(b.t * 9 + b.w) * 0.03 * dt; }
+  blasen = blasen.filter(b => b.z < -0.01 && b.t < 5);
+  for (const s of sand) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.vz *= 1 - dt * 1.5; s.r += dt * 0.06; }
+  sand = sand.filter(s => s.t < 1.8);
+  for (const t of texte) t.t += dt;
+  texte = texte.filter(t => t.t < 1.3);
+}
+
+// Glitzern, Seerosen, Schilf
+let glitzer = [], seerosen = [], schilf = [];
+function randX(y) { return (W / 2) / F * ((y - AUGE.y) * VOR.y + (0 - AUGE.z) * VOR.z); }
+function erzeugeKulisse() {
+  const r = mulberry32(7);
+  const z = (a, b) => a + (b - a) * r();
+  glitzer = Array.from({ length: 260 }, () => {
+    const y = 2 + Math.pow(r(), 0.55) * 40;
+    return { x: z(-1.15, 1.15) * randX(y), y, ph: z(0, 6.3), fr: z(1.2, 3.2), gr: z(0.6, 1.4) };
+  });
+  seerosen = [
+    { x: -0.80 * randX(6.6), y: 6.6, r: 0.30, rot: 0.4, bluete: false },
+    { x: 0.84 * randX(3.7), y: 3.7, r: 0.24, rot: 2.1, bluete: true },
+    { x: 0.72 * randX(4.3), y: 4.3, r: 0.18, rot: 4.0, bluete: false },
+    { x: -0.62 * randX(10.5), y: 10.5, r: 0.38, rot: 1.2, bluete: true },
+    { x: 0.55 * randX(13), y: 13, r: 0.4, rot: 5.2, bluete: false },
+  ];
+  schilf = [];
+  for (const seite of [-1, 1]) {
+    for (const y of [2.05, 2.6, 3.3, 4.4, 5.8]) {
+      const n = 5 + Math.floor(r() * 6);
+      for (let i = 0; i < n; i++) {
+        schilf.push({
+          x: seite * randX(y) * z(0.97, 1.12), y: y + z(-0.3, 0.3),
+          hoehe: z(0.9, 1.8), neig: -seite * z(0.02, 0.3), neigY: z(-0.15, 0.15),
+          kolben: r() < 0.22, blatt: r() < 0.35, ph: z(0, 6.3),
+          farbe: [z(52, 92), z(88, 120), z(38, 52)],
+        });
+      }
+    }
+  }
+  schilf.sort((a, b) => b.y - a.y);
+}
+
+// =====================================================================
+// Zeichnen
+// =====================================================================
+const canvas = document.getElementById('szene');
+const ctx = canvas.getContext('2d');
+let zeit = 0;           // Animationszeit
+let zeiger = null;      // Mausposition (Canvas-Pixel)
+let uebungshilfe = false;   // Strg + Umschalt + L: echte Lage der Fische zeigen
+let tippmarken = [];
+
+function ebeneZeichnen(bild, welle) {
+  if (!bild) return;
+  const k = bild.width / W;
+  const hy = Math.max(0, Math.floor(HORIZONT_Y * k) - 2);
+  ctx.drawImage(bild, 0, 0, bild.width, hy, 0, 0, W, Math.round(hy / k));
+  if (!welle) { ctx.drawImage(bild, 0, hy, bild.width, bild.height - hy, 0, Math.round(hy / k), W, H - Math.round(hy / k)); return; }
+  // leichtes Flimmern: waagerechte Streifen seitlich verschoben, Ränder ganzzahlig (keine Fugen)
+  const streifen = 4;
+  for (let y = hy; y < bild.height; y += streifen) {
+    const h = Math.min(streifen, bild.height - y);
+    const y0 = Math.round(y / k), y1 = Math.round((y + h) / k);
+    const tiefe = (y0 - HORIZONT_Y) / (H - HORIZONT_Y);
+    const dx = (Math.sin(zeit * 1.7 + y * 0.21) * (0.5 + 1.2 * tiefe) + Math.sin(zeit * 0.9 - y * 0.07) * 0.5) * RS;
+    ctx.drawImage(bild, 0, y, bild.width, h, dx - 3 * RS, y0, W + 6 * RS, y1 - y0);
+  }
+}
+
+// ---------- Speer ----------
+// Maße in Metern: Schaft 3,4 cm dick, dahinter Schnurwicklung, Metallhülse und geschmiedete Spitze
+const KOPF = 0.34;          // Hülse + Blatt, von der Spitze aus gemessen
+const WICKLUNG = 0.12;      // Schnurwicklung hinter der Hülse
+const SCHAFT_R = 0.017;
+
+// Bildschirmpunkte entlang [a, b] mit Laufrichtung und Querrichtung
+function speerBahn(sp, a, b, n, abb) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const s = a + (b - a) * i / n;
+    const q = abb(speerPunkt(sp, s));
+    if (q) pts.push({ x: q.x, y: q.y, d: q.d, weg: q.weg || 0, s });
+  }
+  for (let i = 0; i < pts.length; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[Math.min(pts.length - 1, i + 1)];
+    const tx = p1.x - p0.x, ty = p1.y - p0.y, l = Math.hypot(tx, ty) || 1;
+    pts[i].nx = -ty / l; pts[i].ny = tx / l;
+  }
+  return pts;
+}
+// Streifen entlang der Bahn: halbe Breite hw(p), Mittenversatz m(p) (Pixel)
+function band(pts, hw, m) {
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], w = hw(p), o = m ? m(p) : 0;
+    const x = p.x + p.nx * (o + w), y = p.y + p.ny * (o + w);
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i], w = hw(p), o = m ? m(p) : 0;
+    ctx.lineTo(p.x + p.nx * (o - w), p.y + p.ny * (o - w));
+  }
+  ctx.closePath();
+}
+const gemischt = p => p.z < 0 ? scheinbar(p) : projiziere(p);
+
+// Ein Durchgang (unter oder über Wasser). Unter Wasser liegt alles an der scheinbaren Stelle, der Speer wirkt geknickt.
+function speerZeichnen(sp, unterWasser) {
+  const sC = HAND.z / -sp.u.z;                         // Durchgang durch die Wasseroberfläche
+  const sKopf = sp.sSpitze - KOPF;
+  let a = Math.max(0, sp.sSpitze - SPEERLAENGE), b = sKopf;
+  if (unterWasser) a = Math.max(a, sC); else b = Math.min(b, sC);
+  const abb = unterWasser ? scheinbar : projiziere;
+  if (b > a) {
+    const pts = speerBahn(sp, a, b, unterWasser ? 14 : 8, abb);
+    if (pts.length >= 2) {
+      const T = unterWasser ? durchlass(pts[pts.length - 1].weg) : KLAR;
+      const hw = p => Math.max(1.6 * RS, F * SCHAFT_R / p.d);
+      ctx.fillStyle = toene([96, 56, 24], T); band(pts, hw); ctx.fill();
+      ctx.fillStyle = toene([146, 94, 46], T); band(pts, p => hw(p) * 0.62, p => -hw(p) * 0.18); ctx.fill();
+      ctx.strokeStyle = toene([84, 48, 20], T, 0.55); ctx.lineWidth = Math.max(0.7, 0.9 * RS);
+      for (const k of [0.3, -0.12, -0.55]) {             // Maserung
+        ctx.beginPath();
+        pts.forEach((p, i) => { const w = hw(p) * (k + 0.06 * Math.sin(p.s * 23 + k * 9)); i ? ctx.lineTo(p.x + p.nx * w, p.y + p.ny * w) : ctx.moveTo(p.x + p.nx * w, p.y + p.ny * w); });
+        ctx.stroke();
+      }
+      ctx.fillStyle = toene([226, 186, 128], T, 0.7); band(pts, p => hw(p) * 0.12, p => -hw(p) * 0.5); ctx.fill();
+      ctx.strokeStyle = toene([46, 26, 10], T, 0.85); ctx.lineWidth = Math.max(0.8, RS); band(pts, hw); ctx.stroke();
+    }
+  }
+  if ((speerPunkt(sp, sp.sSpitze).z < 0) === unterWasser) kopfZeichnen(sp);
+}
+
+function kopfZeichnen(sp) {
+  const sp0 = sp.sSpitze - KOPF - WICKLUNG;
+  const pts = speerBahn(sp, sp0, sp.sSpitze, 24, gemischt);
+  if (pts.length < 6) return;
+  const tip = speerPunkt(sp, sp.sSpitze);
+  const T = tip.z < 0 ? durchlass(pts[pts.length - 1].weg) : KLAR;
+  // Lage eines Punkts: u = Abstand von der Spitze (m), v = Querversatz (m)
+  const lage = (u, v) => {
+    const s = sp.sSpitze - u;
+    let i = 0;
+    while (i < pts.length - 2 && pts[i + 1].s < s) i++;
+    const p = pts[i], q = pts[i + 1], t = clamp((s - p.s) / (q.s - p.s || 1), 0, 1.5);
+    const x = p.x + (q.x - p.x) * t, y = p.y + (q.y - p.y) * t, d = p.d + (q.d - p.d) * t;
+    const sk = F / d;
+    return [x + p.nx * v * sk, y + p.ny * v * sk];
+  };
+  const pfad = (liste) => { ctx.beginPath(); liste.forEach(([u, v], i) => { const [x, y] = lage(u, v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); };
+  const linie = (dick) => Math.max(0.8, dick * RS);
+
+  // Schnurwicklung
+  const r = SCHAFT_R * 1.12, uA = KOPF, uE = KOPF + WICKLUNG, n = 7;
+  for (let i = 0; i < n; i++) {
+    const u0 = uA + (uE - uA) * i / n, u1 = uA + (uE - uA) * (i + 1) / n;
+    ctx.fillStyle = toene(i % 2 ? [196, 172, 120] : [214, 192, 140], T);
+    pfad([[u0, -r], [u0 + 0.004, r], [u1 + 0.004, r], [u1, -r]]); ctx.fill();
+    ctx.strokeStyle = toene([110, 88, 52], T, 0.8); ctx.lineWidth = linie(0.8); ctx.stroke();
+  }
+  // Metallhülse mit Kragen
+  ctx.fillStyle = toene([104, 110, 118], T);
+  pfad([[KOPF, -0.019], [KOPF, 0.019], [0.21, 0.012], [0.21, -0.012]]); ctx.fill();
+  ctx.fillStyle = toene([176, 184, 192], T);
+  pfad([[KOPF, -0.013], [KOPF, -0.003], [0.21, -0.002], [0.21, -0.009]]); ctx.fill();
+  ctx.fillStyle = toene([72, 76, 82], T);
+  pfad([[KOPF + 0.008, -0.021], [KOPF + 0.008, 0.021], [KOPF - 0.008, 0.021], [KOPF - 0.008, -0.021]]); ctx.fill();
+  // Blatt mit Widerhaken (Umriss einer Seite, gespiegelt)
+  const seite = [[0.21, 0.011], [0.275, 0.043], [0.25, 0.044], [0.19, 0.03], [0.14, 0.031], [0.07, 0.019], [0.0, 0.0]];
+  const umriss = [...seite, ...seite.slice(0, -1).reverse().map(([u, v]) => [u, -v])];
+  ctx.fillStyle = toene([168, 176, 184], T); pfad(umriss); ctx.fill();
+  // helle Hälfte und Grat
+  ctx.fillStyle = toene([222, 228, 234], T, 0.9); pfad([[0.21, 0], ...seite.slice(3).map(([u, v]) => [u, -v * 0.92])]); ctx.fill();
+  ctx.strokeStyle = toene([96, 102, 110], T); ctx.lineWidth = linie(1.1);
+  ctx.beginPath(); { const [x0, y0] = lage(0.205, 0), [x1, y1] = lage(0.012, 0); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); } ctx.stroke();
+  ctx.strokeStyle = toene([50, 54, 60], T, 0.9); ctx.lineWidth = linie(1); pfad(umriss); ctx.stroke();
+}
+function speerTeile(sp) {
+  return { a: Math.max(0, sp.sSpitze - SPEERLAENGE), b: sp.sSpitze };
+}
+function leineZeichnen(sp) {
+  const { a } = speerTeile(sp);
+  const sC = HAND.z / -sp.u.z;
+  const ende = projiziere(speerPunkt(sp, Math.min(a, sC)));
+  const hand = projiziere(add(HAND, v3(0.06, 0.05, -0.08)));
+  if (!ende || !hand) return;
+  ctx.strokeStyle = 'rgba(235,230,210,.85)'; ctx.lineWidth = Math.max(1.2, 2 * RS);
+  ctx.beginPath(); ctx.moveTo(hand.x, hand.y);
+  ctx.quadraticCurveTo((hand.x + ende.x) / 2, (hand.y + ende.y) / 2 + H * 0.03, ende.x, ende.y);
+  ctx.stroke();
+}
+function bereitSpeer() {
+  // Speer in der Hand, zeigt Richtung Zielpunkt
+  let ziel;
+  if (zeiger) {
+    const d = sehstrahl(zeiger.x, zeiger.y);
+    ziel = d.z < -0.06 ? add(AUGE, mul(d, AUGE.z / -d.z)) : v3(0, 5, 0);
+  } else ziel = v3(0, 5, 0);
+  const u = norm(sub(ziel, HAND));
+  return { u, sSpitze: 0.66 };
+}
+
+function kreisAufWasser(x, y, r, n) {
+  const pts = [];
+  for (let i = 0; i < n; i++) { const w = i / n * Math.PI * 2; const p = projiziere(v3(x + Math.cos(w) * r, y + Math.sin(w) * r, 0)); if (!p) return null; pts.push(p); }
+  return pts;
+}
+
+function zeichne() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (!hgCan) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#9cc8e4'); g.addColorStop(0.14, '#dbe9ef'); g.addColorStop(0.16, '#4f8f8c'); g.addColorStop(1, '#2d7d84');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  } else ebeneZeichnen(hgCan, true);
+
+  // --- unter Wasser ---
+  const schwimmend = fische.filter(f => f.zustand === 'schwimmt' || f.z < 0).sort((a, b) => b.y - a.y);
+  // Schatten auf dem Grund
+  for (const f of schwimmend) {
+    if (f.zustand !== 'schwimmt') continue;
+    const zg = -grundTiefe(f.y);
+    const r = fischRahmen(f, scheinbar, zg);
+    if (!r) continue;
+    const abstand = f.z - zg;
+    ctx.setTransform(r.a, r.b, r.cc, r.dd, r.c.x, r.c.y);
+    ctx.scale(1, 0.32 + abstand * 0.12);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.5);
+    const a = 0.32 * f.alpha * Math.exp(-abstand * 0.6);
+    g.addColorStop(0, `rgba(8,30,28,${a})`); g.addColorStop(1, 'rgba(8,30,28,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, 0.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // Sandwolken
+  for (const s of sand) {
+    const q = scheinbar(s); if (!q) continue;
+    const a = 0.35 * (1 - s.t / 1.8);
+    ctx.fillStyle = toene([176, 156, 112], durchlass(q.weg), a);
+    ctx.beginPath(); ctx.ellipse(q.x, q.y, F * s.r / q.d, F * s.r / q.d * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // Fische
+  for (const f of schwimmend) {
+    const r = fischRahmen(f, scheinbar);
+    if (!r) continue;
+    if (f.zustand === 'schwimmt') f.bild = r.c;
+    ctx.setTransform(r.a, r.b, r.cc, r.dd, r.c.x, r.c.y);
+    const amp = f.zustand === 'gefangen' ? 0.35 : f.art.amp * (0.6 + Math.min(1, f.tempo * 2));
+    zeichneFischKoerper(ctx, f.art, f.phase, amp, durchlass(r.c.weg), f.alpha);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // Speere unter Wasser
+  for (const sp of speere) speerZeichnen(sp, true);
+  // Blasen
+  for (const b of blasen) {
+    const q = scheinbar(b); if (!q) continue;
+    const r = Math.max(1.5 * RS, F * b.r / q.d);
+    ctx.strokeStyle = toene([235, 250, 255], durchlass(q.weg), 0.8); ctx.lineWidth = Math.max(1, r * 0.25);
+    ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  // --- Wasseroberfläche ---
+  ebeneZeichnen(spCan, false);
+  // Glitzern
+  for (const g of glitzer) {
+    const h = Math.pow(Math.max(0, Math.sin(zeit * g.fr + g.ph)), 14);
+    if (h < 0.05) continue;
+    const p = projiziere(v3(g.x + Math.sin(zeit * 0.3 + g.ph) * 0.1, g.y, 0)); if (!p) continue;
+    const w = F * 0.07 * g.gr / p.d, fern = clamp((g.y - 2) / 14, 0.25, 1);
+    ctx.fillStyle = `rgba(255,255,245,${h * 0.75 * fern})`;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, w, Math.max(0.8, w * 0.16), 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // Wellenringe
+  for (const r of ringe) {
+    if (r.t < 0) continue;
+    const rad = 0.08 + r.max * (1 - Math.pow(1 - r.t / 1.5, 2));
+    const pts = kreisAufWasser(r.x, r.y, rad, 30); if (!pts) continue;
+    const c = projiziere(v3(r.x, r.y, 0));
+    ctx.strokeStyle = `rgba(255,255,255,${0.6 * (1 - r.t / 1.5)})`;
+    ctx.lineWidth = Math.max(1, F * 0.018 / c.d);
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.stroke();
+  }
+  // Seerosen
+  for (const s of seerosen) {
+    const n = 34, kerbe = s.rot + Math.sin(zeit * 0.2 + s.rot) * 0.1;
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const w = kerbe + 0.28 + (Math.PI * 2 - 0.56) * i / n;
+      const p = projiziere(v3(s.x + Math.cos(w) * s.r, s.y + Math.sin(w) * s.r, 0)); if (p) pts.push(p);
+    }
+    const c = projiziere(v3(s.x, s.y, 0)); if (!c || pts.length < 3) continue;
+    ctx.fillStyle = 'rgba(0,30,20,.25)';
+    ctx.beginPath(); ctx.moveTo(c.x, c.y + 2 * RS); pts.forEach(p => ctx.lineTo(p.x, p.y + 2 * RS)); ctx.closePath(); ctx.fill();
+    const g = ctx.createLinearGradient(c.x, c.y - F * s.r / c.d, c.x, c.y + F * s.r / c.d);
+    g.addColorStop(0, '#5f9e48'); g.addColorStop(1, '#2f6a2c');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(c.x, c.y); pts.forEach(p => ctx.lineTo(p.x, p.y)); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(160,210,120,.55)'; ctx.lineWidth = Math.max(1, F * 0.008 / c.d);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(30,70,25,.45)';
+    for (let i = 1; i < 7; i++) { const p = pts[Math.floor(i * pts.length / 7)]; ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+    if (s.bluete) {
+      const gr = F * 0.075 / c.d;
+      for (let k = 0; k < 2; k++) for (let i = 0; i < 8; i++) {
+        const w = i / 8 * Math.PI * 2 + k * 0.4;
+        ctx.fillStyle = k ? '#ffffff' : '#f4c9d6';
+        ctx.beginPath();
+        ctx.ellipse(c.x + Math.cos(w) * gr * 0.55, c.y - gr * 0.25 + Math.sin(w) * gr * 0.3, gr * 0.5, gr * 0.17, w, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#f3c63c'; ctx.beginPath(); ctx.arc(c.x, c.y - gr * 0.28, gr * 0.2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // Übungshilfe für den Lehrer: echte Lage der Fische (Strg + Umschalt + L)
+  if (uebungshilfe) {
+    for (const f of fische) {
+      if (f.zustand !== 'schwimmt') continue;
+      const r = fischRahmen(f, projiziere); if (!r) continue;
+      const amp = f.art.amp * (0.6 + Math.min(1, f.tempo * 2));
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (f.bild) {
+        ctx.setLineDash([5 * RS, 5 * RS]); ctx.lineWidth = 1.5 * RS; ctx.strokeStyle = `rgba(255,236,110,${0.8 * f.alpha})`;
+        ctx.beginPath(); ctx.moveTo(f.bild.x, f.bild.y); ctx.lineTo(r.c.x, r.c.y); ctx.stroke();
+      }
+      ctx.setTransform(r.a, r.b, r.cc, r.dd, r.c.x, r.c.y);
+      ctx.setLineDash([0.05, 0.035]); ctx.lineJoin = 'round';
+      fischUmriss(ctx, f.art, f.phase, amp);
+      ctx.lineWidth = 0.03; ctx.strokeStyle = `rgba(40,30,0,${0.5 * f.alpha})`; ctx.stroke();
+      ctx.lineWidth = 0.016; ctx.strokeStyle = `rgba(255,236,110,${f.alpha})`; ctx.stroke();
+    }
+    ctx.setLineDash([]); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  // --- über Wasser ---
+  // Schilf
+  ctx.lineCap = 'round';
+  for (const s of schilf) {
+    const wind = Math.sin(zeit * 1.1 + s.ph) * 0.06 + Math.sin(zeit * 2.7 + s.ph * 2) * 0.015;
+    const fuss = projiziere(v3(s.x, s.y, -0.05));
+    const spitze = projiziere(v3(s.x + (s.neig + wind) * s.hoehe, s.y + s.neigY, s.hoehe));
+    const mitte = projiziere(v3(s.x + (s.neig * 0.3 + wind * 0.2) * s.hoehe, s.y, s.hoehe * 0.5));
+    if (!fuss || !spitze || !mitte) continue;
+    const w = F * (s.blatt ? 0.022 : 0.013) / fuss.d;
+    ctx.strokeStyle = `rgb(${s.farbe[0] | 0},${s.farbe[1] | 0},${s.farbe[2] | 0})`;
+    ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(fuss.x, fuss.y); ctx.quadraticCurveTo(mitte.x, mitte.y, spitze.x, spitze.y); ctx.stroke();
+    ctx.strokeStyle = 'rgba(190,220,140,.35)'; ctx.lineWidth = w * 0.35;
+    ctx.beginPath(); ctx.moveTo(fuss.x - w * 0.2, fuss.y); ctx.quadraticCurveTo(mitte.x - w * 0.2, mitte.y, spitze.x, spitze.y); ctx.stroke();
+    if (s.kolben) {
+      const k1 = projiziere(v3(s.x + (s.neig + wind) * s.hoehe * 0.86, s.y + s.neigY * 0.86, s.hoehe * 0.8));
+      const k2 = projiziere(v3(s.x + (s.neig + wind) * s.hoehe * 0.96, s.y + s.neigY * 0.96, s.hoehe * 0.95));
+      if (k1 && k2) { ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = w * 3.2; ctx.beginPath(); ctx.moveTo(k1.x, k1.y); ctx.lineTo(k2.x, k2.y); ctx.stroke(); }
+    }
+  }
+  // Speere über Wasser, Leine, gefangene Fische in der Luft
+  for (const sp of speere) leineZeichnen(sp);
+  for (const sp of speere) speerZeichnen(sp, false);
+  for (const f of fische) {
+    if (f.zustand !== 'gefangen' || f.z < 0 || f.alpha <= 0) continue;
+    const r = fischRahmen(f, projiziere); if (!r) continue;
+    ctx.setTransform(r.a, r.b, r.cc, r.dd, r.c.x, r.c.y);
+    zeichneFischKoerper(ctx, f.art, f.phase, 0.35, KLAR, f.alpha);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  if (spiel.zustand === 'spiel' && !spiel.pause && cooldown <= 0 && speere.filter(s => s.phase !== 'zurueck').length < 3) {
+    const b = bereitSpeer();
+    speerZeichnen(b, false);
+  }
+  for (const d of tropfen) {
+    const p = projiziere(d); if (!p) continue;
+    ctx.fillStyle = 'rgba(235,248,255,.9)';
+    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1.2 * RS, F * d.r / p.d), 0, Math.PI * 2); ctx.fill();
+  }
+  // Punkte-Texte
+  for (const t of texte) {
+    const a = t.t < 0.15 ? t.t / 0.15 : 1 - Math.max(0, t.t - 0.7) / 0.6;
+    const y = t.y - H * 0.08 * t.t;
+    const gr = H * 0.065 * (1 + 0.25 * Math.max(0, 0.15 - t.t) / 0.15);
+    ctx.font = `800 ${gr}px ${getComputedStyle(document.body).fontFamily}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = gr * 0.14; ctx.strokeStyle = `rgba(60,30,0,${a * 0.8})`; ctx.lineJoin = 'round';
+    ctx.strokeText(t.text, t.x, y); ctx.fillStyle = `rgba(255,214,80,${a})`; ctx.fillText(t.text, t.x, y);
+    if (t.klein) {
+      ctx.font = `700 ${gr * 0.42}px ${getComputedStyle(document.body).fontFamily}`;
+      ctx.lineWidth = gr * 0.08; ctx.strokeText(t.klein, t.x, y + gr * 0.62);
+      ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fillText(t.klein, t.x, y + gr * 0.62);
+    }
+  }
+  // Zielkreuz bzw. Tippmarke
+  if (spiel.zustand === 'spiel' && !spiel.pause && zeiger && zeiger.maus) {
+    const r = H * 0.022;
+    ctx.lineWidth = 4 * RS; ctx.strokeStyle = 'rgba(0,0,0,.45)';
+    fadenkreuz(zeiger.x, zeiger.y, r);
+    ctx.lineWidth = 2 * RS; ctx.strokeStyle = 'rgba(255,255,255,.95)';
+    fadenkreuz(zeiger.x, zeiger.y, r);
+  }
+  for (const m of tippmarken) {
+    const a = 1 - m.t / 0.5;
+    ctx.lineWidth = 3 * RS; ctx.strokeStyle = `rgba(255,255,255,${a})`;
+    ctx.beginPath(); ctx.arc(m.x, m.y, H * (0.012 + m.t * 0.06), 0, Math.PI * 2); ctx.stroke();
+  }
+}
+function fadenkreuz(x, y, r) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.moveTo(x - r * 1.6, y); ctx.lineTo(x - r * 0.45, y); ctx.moveTo(x + r * 0.45, y); ctx.lineTo(x + r * 1.6, y);
+  ctx.moveTo(x, y - r * 1.6); ctx.lineTo(x, y - r * 0.45); ctx.moveTo(x, y + r * 0.45); ctx.lineTo(x, y + r * 1.6);
+  ctx.stroke();
+}
+
+// =====================================================================
+// Ton (im Browser erzeugt)
+// =====================================================================
+const Ton = {
+  ctx: null, an: true, rausch: null, haupt: null,
+  init() {
+    if (!this.ctx) {
+      try {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        this.haupt = this.ctx.createGain(); this.haupt.gain.value = 0.7; this.haupt.connect(this.ctx.destination);
+        const n = this.ctx.sampleRate, buf = this.ctx.createBuffer(1, n, n), d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+        this.rausch = buf;
+      } catch (e) { this.ctx = null; }
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  bereit() { return this.an && this.ctx && this.ctx.state === 'running'; },
+  huelle(g, t, a, auf, ab) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(a, t + auf);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + auf + ab);
+  },
+  ton(typ, f0, f1, dauer, laut, start) {
+    if (!this.bereit()) return;
+    const c = this.ctx, t = c.currentTime + (start || 0);
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = typ; o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dauer);
+    this.huelle(g, t, laut, 0.008, dauer);
+    o.connect(g); g.connect(this.haupt); o.start(t); o.stop(t + dauer + 0.05);
+  },
+  geraeusch(art, f0, f1, q, dauer, laut) {
+    if (!this.bereit()) return;
+    const c = this.ctx, t = c.currentTime;
+    const s = c.createBufferSource(); s.buffer = this.rausch;
+    const fi = c.createBiquadFilter(); fi.type = art; fi.Q.value = q;
+    fi.frequency.setValueAtTime(f0, t); fi.frequency.exponentialRampToValueAtTime(f1, t + dauer);
+    const g = c.createGain(); this.huelle(g, t, laut, 0.01, dauer);
+    s.connect(fi); fi.connect(g); g.connect(this.haupt); s.start(t, Math.random() * 0.5); s.stop(t + dauer + 0.05);
+  },
+  wusch() { this.geraeusch('bandpass', 700, 2600, 1.2, 0.2, 0.25); },
+  platsch() { this.geraeusch('lowpass', 2400, 300, 0.8, 0.38, 0.55); this.ton('sine', 340, 110, 0.14, 0.35); },
+  blubb() { for (let i = 0; i < 3; i++) this.ton('sine', 380 + i * 90, 760 + i * 120, 0.07, 0.12, 0.05 + i * 0.09); },
+  pling(p) {
+    const basis = p >= 5 ? 784 : 659;
+    this.ton('triangle', basis, basis, 0.35, 0.3);
+    this.ton('triangle', basis * 1.5, basis * 1.5, 0.45, 0.28, 0.09);
+    if (p >= 4) this.ton('triangle', basis * 2, basis * 2, 0.6, 0.25, 0.18);
+  },
+  tick() { this.ton('sine', 1250, 1250, 0.06, 0.18); },
+  piep(hoch) { this.ton('square', hoch ? 1320 : 880, hoch ? 1320 : 880, hoch ? 0.35 : 0.14, 0.12); },
+  gong() { for (const [f, l] of [[196, 0.35], [392.8, 0.2], [589, 0.12], [786, 0.08]]) this.ton('sine', f, f * 0.995, 2.2, l); },
+};
+
+// =====================================================================
+// Spielablauf und Oberfläche
+// =====================================================================
+const $ = id => document.getElementById(id);
+const spiel = {
+  zustand: 'start', pause: false, dauer: 60, rest: 60, punkte: 0, treffer: 0, wuerfe: 0,
+  countdown: 0, letzteSekunde: 0, endeWarten: 0,
+};
+const bestenliste = [];
+
+function anzeigeAktualisieren(plus) {
+  $('punkteWert').textContent = spiel.punkte;
+  $('fischeWert').textContent = spiel.treffer;
+  $('wuerfeWert').textContent = spiel.wuerfe;
+  if (plus) { const e = $('punkteWert'); e.classList.remove('plus'); void e.offsetWidth; e.classList.add('plus'); }
+}
+function zeitAnzeigen() {
+  const c = Math.max(0, Math.ceil(spiel.rest - 1e-6));
+  $('zeit').textContent = Math.floor(c / 60) + ':' + String(c % 60).padStart(2, '0');
+  $('zeit').classList.toggle('knapp', spiel.zustand === 'spiel' && c <= 10 && c > 0);
+}
+function zeigeSeite(id) {
+  for (const s of ['startSeite', 'endSeite', 'pauseSeite']) $(s).hidden = s !== id;
+}
+function aufStart() {
+  spiel.zustand = 'start'; spiel.pause = false;
+  zeigeSeite('startSeite'); $('hud').hidden = true; $('pauseKnopf').hidden = true; $('countdown').hidden = true;
+  listeZeigen($('startListe'), -1);
+  document.body.classList.remove('zielen');
+}
+function neueRunde(mitCountdown) {
+  Ton.init();
+  spiel.punkte = 0; spiel.treffer = 0; spiel.wuerfe = 0;
+  spiel.rest = spiel.dauer; spiel.letzteSekunde = spiel.dauer; spiel.pause = false;
+  speere = []; texte = []; cooldown = 0;
+  zeigeSeite(null); $('hud').hidden = false; $('pauseKnopf').hidden = false;
+  anzeigeAktualisieren(); zeitAnzeigen();
+  document.body.classList.add('zielen');
+  if (mitCountdown) { spiel.zustand = 'countdown'; spiel.countdown = 3; zeigeCountdown('3'); Ton.piep(false); }
+  else spiel.zustand = 'spiel';
+}
+function zeigeCountdown(text) {
+  const el = $('cdZahl'); el.textContent = text;
+  el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  $('countdown').hidden = false;
+}
+function rundeEnde() {
+  spiel.zustand = 'endeWarten'; spiel.endeWarten = 1.3;
+  zeitAnzeigen(); Ton.gong();
+  document.body.classList.remove('zielen');
+}
+function ergebnisZeigen() {
+  spiel.zustand = 'ende';
+  const jetzt = new Date();
+  const eintrag = {
+    punkte: spiel.punkte, fische: spiel.treffer, wuerfe: spiel.wuerfe, dauer: spiel.dauer,
+    uhr: jetzt.getHours() + ':' + String(jetzt.getMinutes()).padStart(2, '0'),
+  };
+  bestenliste.push(eintrag);
+  bestenliste.sort((a, b) => b.punkte - a.punkte || b.fische - a.fische);
+  const platz = bestenliste.indexOf(eintrag);
+  $('ePunkte').textContent = spiel.punkte;
+  $('eFische').textContent = spiel.treffer;
+  $('eWuerfe').textContent = spiel.wuerfe;
+  $('eQuote').textContent = spiel.wuerfe ? Math.round(100 * spiel.treffer / spiel.wuerfe) + ' %' : '–';
+  $('ePlatz').textContent = bestenliste.length > 1 && platz < 5 ? (platz === 0 ? 'Neuer Rekord! Platz 1 der Bestenliste' : `Platz ${platz + 1} der Bestenliste`) : '';
+  listeZeigen($('endListe'), platz);
+  zeigeSeite('endSeite'); $('hud').hidden = true; $('pauseKnopf').hidden = true;
+}
+function listeZeigen(el, markiert) {
+  if (!bestenliste.length) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  const zeilen = bestenliste.slice(0, 5).map((e, i) =>
+    `<tr class="${i === markiert ? 'neu' : ''}"><td>${i + 1}.</td><td>${e.punkte}</td><td>${e.fische}</td><td>${e.dauer} s</td><td>${e.uhr}</td></tr>`).join('');
+  el.innerHTML = `<h3>Bestenliste</h3><table><tr><th>Platz</th><th>Punkte</th><th>Fische</th><th>Zeit</th><th>Uhrzeit</th></tr>${zeilen}</table>`;
+}
+function pauseUmschalten(an) {
+  if (spiel.zustand !== 'spiel' && spiel.zustand !== 'countdown') return;
+  spiel.pause = an === undefined ? !spiel.pause : an;
+  zeigeSeite(spiel.pause ? 'pauseSeite' : null);
+  document.body.classList.toggle('zielen', !spiel.pause);
+}
+
+// Hauptschleife
+let letzte = 0, demoUhr = 0;
+function aktualisiere(dt) {
+  zeit += dt;
+  for (const f of fische) bewegeFisch(f, dt);
+  nachschub = nachschub.map(t => t - dt);
+  while (nachschub.length && nachschub[0] <= 0) { nachschub.shift(); neuerFisch(false); }
+  while (fische.filter(f => f.zustand === 'schwimmt').length + nachschub.length < 7) neuerFisch(false);
+  bewegeSpeere(dt);
+  bewegeEffekte(dt);
+  cooldown = Math.max(0, cooldown - dt);
+  for (const m of tippmarken) m.t += dt;
+  tippmarken = tippmarken.filter(m => m.t < 0.5);
+
+  if (spiel.zustand === 'countdown') {
+    const vorher = Math.ceil(spiel.countdown);
+    spiel.countdown -= dt;
+    const jetzt = Math.ceil(spiel.countdown);
+    if (spiel.countdown <= 0) {
+      spiel.zustand = 'spiel'; zeigeCountdown('Los!'); Ton.piep(true);
+      setTimeout(() => { if ($('cdZahl').textContent === 'Los!') $('countdown').hidden = true; }, 700);
+    } else if (jetzt !== vorher) { zeigeCountdown(String(jetzt)); Ton.piep(false); }
+  } else if (spiel.zustand === 'spiel') {
+    spiel.rest -= dt;
+    const s = Math.ceil(spiel.rest);
+    if (s !== spiel.letzteSekunde) { spiel.letzteSekunde = s; if (s <= 10 && s > 0) Ton.tick(); }
+    zeitAnzeigen();
+    if (PARAM.has('demo')) demoWurf(dt);
+    if (spiel.rest <= 0) { spiel.rest = 0; rundeEnde(); }
+  } else if (spiel.zustand === 'endeWarten') {
+    spiel.endeWarten -= dt;
+    if (spiel.endeWarten <= 0 && !speere.length) ergebnisZeigen();
+  }
+}
+function schleife(ts) {
+  const dt = Math.min(0.05, (ts - letzte) / 1000 || 0);
+  letzte = ts;
+  arbeiteHintergrund(hgCan ? 14 : 40);
+  if (!spiel.pause) aktualisiere(dt);
+  zeichne();
+  requestAnimationFrame(schleife);
+}
+
+// Testhilfe: wirft von selbst auf das Bild eines Fisches (oder mit ?demo=treffer auf die echte Stelle)
+function demoWurf(dt) {
+  demoUhr -= dt;
+  if (demoUhr > 0) return;
+  demoUhr = 1.1;
+  const kandidaten = fische.filter(f => f.zustand === 'schwimmt' && f.alpha > 0.9 && !f.eingefroren);
+  if (!kandidaten.length) return;
+  const f = kandidaten[Math.floor(rnd() * kandidaten.length)];
+  const p = PARAM.get('demo') === 'treffer' ? projiziere(v3(f.x, f.y, f.z)) : scheinbar(v3(f.x, f.y, f.z));
+  if (p) wirf(p.x, p.y);
+}
+
+// Größe
+function groesse() {
+  const cw = window.innerWidth, ch = window.innerHeight;
+  RS = Math.min(window.devicePixelRatio || 1, 2, 2400 / cw);
+  W = Math.round(cw * RS); H = Math.round(ch * RS);
+  canvas.width = W; canvas.height = H;
+  F = Math.min((H / 2) / Math.tan(HALB_FOV), (W / 2) / Math.tan(40 * Math.PI / 180));
+  CX = W / 2; CY = H / 2;
+  HORIZONT_Y = CY - F * Math.tan(NEIGUNG);
+  erzeugeKulisse();
+  for (const f of fische) f.bild = scheinbar(v3(f.x, f.y, f.z));
+  starteHintergrund(320);
+}
+let groesseUhr = null;
+window.addEventListener('resize', () => { clearTimeout(groesseUhr); groesseUhr = setTimeout(groesse, 180); });
+
+// Eingaben
+canvas.addEventListener('pointerdown', e => {
+  Ton.init();
+  if (spiel.zustand !== 'spiel' || spiel.pause) return;
+  e.preventDefault();
+  const x = e.clientX * RS, y = e.clientY * RS;
+  if (wirf(x, y) && e.pointerType !== 'mouse') tippmarken.push({ x, y, t: 0 });
+});
+canvas.addEventListener('pointermove', e => { zeiger = { x: e.clientX * RS, y: e.clientY * RS, maus: e.pointerType === 'mouse' }; });
+canvas.addEventListener('pointerleave', () => { zeiger = null; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+$('losKnopf').addEventListener('click', () => neueRunde(true));
+$('nochmalKnopf').addEventListener('click', () => neueRunde(true));
+$('startKnopf').addEventListener('click', aufStart);
+$('weiterKnopf').addEventListener('click', () => pauseUmschalten(false));
+$('pauseKnopf').addEventListener('click', () => pauseUmschalten());
+for (const b of document.querySelectorAll('#zeitWahl button')) {
+  b.addEventListener('click', () => {
+    spiel.dauer = +b.dataset.zeit;
+    for (const c of document.querySelectorAll('#zeitWahl button')) c.classList.toggle('an', c === b);
+  });
+}
+function tonUmschalten() {
+  Ton.init(); Ton.an = !Ton.an;
+  const svg = $('tonKnopf');
+  svg.querySelector('.wellen').style.display = Ton.an ? '' : 'none';
+  svg.querySelector('.aus').style.display = Ton.an ? 'none' : '';
+}
+$('tonKnopf').addEventListener('click', tonUmschalten);
+function vollbild() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+}
+$('vollKnopf').addEventListener('click', vollbild);
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.shiftKey && (e.key === 'L' || e.key === 'l')) { e.preventDefault(); uebungshilfe = !uebungshilfe; return; }
+  if (e.key === ' ' || e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+    if (spiel.zustand === 'spiel' || spiel.zustand === 'countdown') { e.preventDefault(); pauseUmschalten(); }
+  } else if (e.key === 'f' || e.key === 'F') vollbild();
+  else if (e.key === 'm' || e.key === 'M') tonUmschalten();
+  else if (e.key === 'Enter' && spiel.zustand !== 'spiel' && spiel.zustand !== 'countdown' && spiel.zustand !== 'endeWarten') neueRunde(true);
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseUmschalten(true); });
+
+// Legende auf der Startseite
+function legende() {
+  const box = $('legende');
+  for (const art of Object.values(ARTEN)) {
+    const d = document.createElement('div'); d.className = 'art';
+    const c = document.createElement('canvas'); c.width = 240; c.height = 110;
+    const g = c.getContext('2d');
+    const mittelLaenge = (art.len[0] + art.len[1]) / 2;
+    const sk = c.width * 0.78 * (0.62 + 0.38 * mittelLaenge / 0.85) / 1.1;
+    g.setTransform(sk, 0, 0, sk, c.width * 0.5 + sk * 0.04, c.height / 2);
+    zeichneFischKoerper(g, art, 1.2, art.amp * 0.6, KLAR, 1);
+    d.appendChild(c);
+    d.insertAdjacentHTML('beforeend', `<b>${art.name}</b><span>${art.punkte} ${art.punkte === 1 ? 'Punkt' : 'Punkte'}</span>`);
+    box.appendChild(d);
+  }
+}
+
+// =====================================================================
+// Selbsttest (?selbsttest)
+// =====================================================================
+function selbsttest() {
+  const zeilen = [];
+  let maxSnell = 0, maxStrahl = 0;
+  const r = mulberry32(42), z = (a, b) => a + (b - a) * r();
+  for (let i = 0; i < 2000; i++) {
+    const P = v3(z(-4, 4), z(1, 10), -z(0.1, 2.5));
+    const s = oberflaechenpunkt(P);
+    const sinA = s.xs / Math.hypot(s.xs, AUGE.z), sinB = (s.R - s.xs) / Math.hypot(s.R - s.xs, s.d);
+    maxSnell = Math.max(maxSnell, Math.abs(sinA / sinB - N_WASSER));
+    const t = brich(norm(sub(s, AUGE)));
+    maxStrahl = Math.max(maxStrahl, laenge(kreuz(sub(P, s), t)) / laenge(t));
+  }
+  zeilen.push(`Snellius: max |sin α / sin β − 1,33| = ${maxSnell.toExponential(2)}`);
+  zeilen.push(`Hin- und Rückweg: max. Abstand = ${(maxStrahl * 1000).toFixed(4)} mm`);
+  // Zielen auf das Bild bzw. auf die echte Stelle
+  zeilen.push('Barsch 0,50 m, Ziel auf das Bild → Abstand Speer–Fischmitte (Treffergrenze ≈ 0,11 m):');
+  let ok = maxSnell < 1e-6 && maxStrahl < 1e-6;
+  for (const [y, tiefe] of [[2.4, 0.4], [3.2, 0.6], [4.5, 0.9], [5.8, 1.2], [7.0, 1.4]]) {
+    const f = { art: ARTEN.barsch, len: 0.5, x: 0.3, y, z: -tiefe, kurs: 0, zustand: 'schwimmt', alpha: 1, eingefroren: false };
+    const C = v3(f.x, f.y, f.z);
+    const pb = scheinbar(C), pe = projiziere(C);
+    const db = sehstrahl(pb.x, pb.y), de = sehstrahl(pe.x, pe.y);
+    const tb = trefferTest(db, [f]), te = trefferTest(de, [f]);
+    const naechster = laenge(kreuz(sub(C, AUGE), db));   // Abstand Fischmitte – Speerlinie
+    zeilen.push(`  y = ${y} m, Tiefe ${tiefe} m: Abstand ${naechster.toFixed(2)} m, Bild ${tb.best ? 'TRIFFT' : 'verfehlt'}, ` +
+      `echte Stelle ${te.best ? 'trifft' : 'VERFEHLT'}, Bild ${((pe.y - pb.y) / H * 100).toFixed(1)} % der Höhe über der echten Stelle`);
+    if (!te.best) ok = false;
+    if (y >= 4.5 && tb.best) ok = false;
+  }
+  const t0 = performance.now(); starteHintergrund(1150); const job = hgJob;
+  while (job.py < job.bh) hintergrundZeile(job);
+  zeilen.push(`Hintergrund ${job.bw}×${job.bh}: ${Math.round(performance.now() - t0)} ms`);
+  zeilen.unshift(ok ? 'SELBSTTEST OK' : 'SELBSTTEST FEHLER');
+  const text = zeilen.join('\n');
+  console.log(text);
+  const el = $('selbsttest'); el.textContent = text; el.hidden = false;
+}
+
+// Start
+groesse();
+legende();
+for (let i = 0; i < 7; i++) neuerFisch(true);
+if (PARAM.has('selbsttest')) selbsttest();
+if (PARAM.has('uebung')) uebungshilfe = true;
+const zustandParam = PARAM.get('zustand');
+if (zustandParam === 'spiel') neueRunde(false);
+else if (zustandParam === 'ende') {
+  bestenliste.push({ punkte: 14, fische: 6, wuerfe: 19, dauer: 60, uhr: '9:12' }, { punkte: 9, fische: 4, wuerfe: 22, dauer: 60, uhr: '9:15' });
+  spiel.punkte = 11; spiel.treffer = 5; spiel.wuerfe = 17; ergebnisZeigen();
+} else aufStart();
+window.__speerfischen = { spiel, get fische() { return fische; }, get speere() { return speere; }, wirf, scheinbar, projiziere, sehstrahl, trefferTest };
+requestAnimationFrame(schleife);
+
+})();
+</script>
+</body>
+</html>

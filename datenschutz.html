@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datenschutz – phy-schule.de</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/atkinson-800.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 400; font-display: swap; src: url(fonts/atkinson-400.woff2) format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 700; font-display: swap; src: url(fonts/atkinson-700.woff2) format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 800; font-display: swap; src: url(fonts/atkinson-800.woff2) format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-weight: 400; font-display: swap; src: url(fonts/sourceserif-400.woff2) format("woff2"); }
+
+:root {
+  --papier: #ffffff;
+  --raster: #f7d3bb;        /* Millimeterpapier, feine Linien */
+  --raster-cm: #eeac86;     /* Zentimeterlinien */
+  --tinte: #142b5f;         /* Königsblau, dunkel */
+  --text: #1f2633;
+  --leise: #556070;
+  --wasser: #d6ecf4;
+  --wasser-tief: #a9d3e4;
+  --wasser-tinte: #1c6f96;  /* Schrift unter Wasser */
+  --sans: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif;
+  --serif: "Source Serif 4", Georgia, "Liberation Serif", serif;
+  --breite: 72rem;
+  --rand: clamp(1.25rem, 4vw, 3rem);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--papier); color: var(--text); font: 400 1.0625rem/1.5 var(--sans); }
+a { color: var(--tinte); }
+:focus-visible { outline: 3px solid var(--tinte); outline-offset: 3px; border-radius: 2px; }
+
+.innen { max-width: var(--breite); margin: 0 auto; padding: 0 var(--rand); }
+
+/* ---------- Kopf: Millimeterpapier über Wasser, der Name taucht ein ---------- */
+.kopf {
+  --mm: 6px;
+  background-color: var(--papier);
+  background-image:
+    linear-gradient(var(--raster-cm) 1px, transparent 1px),
+    linear-gradient(90deg, var(--raster-cm) 1px, transparent 1px),
+    linear-gradient(var(--raster) 1px, transparent 1px),
+    linear-gradient(90deg, var(--raster) 1px, transparent 1px);
+  background-size: calc(var(--mm) * 10) calc(var(--mm) * 10), calc(var(--mm) * 10) calc(var(--mm) * 10),
+                   var(--mm) var(--mm), var(--mm) var(--mm);
+  background-position: -1px -1px;
+  padding-top: clamp(2.5rem, 8vw, 5.5rem);
+}
+.kopf .claim {
+  margin: 0 0 clamp(0.5rem, 2vw, 1.25rem);
+  font: 700 clamp(1.1rem, 2.2vw, 1.45rem)/1.3 var(--sans);
+  color: var(--tinte);
+  background: var(--papier);
+  display: inline-block;
+  padding: 0.1em 0.3em;
+  margin-left: -0.3em;
+}
+
+/* Wasserlinie bei 68 % der Schrifthöhe */
+.marke-zeile {
+  --wl: 68%;
+  background: linear-gradient(to bottom, transparent var(--wl), var(--wasser) var(--wl));
+  position: relative;
+}
+.marke-zeile::after {            /* Oberfläche */
+  content: ""; position: absolute; left: 0; right: 0; top: var(--wl); height: 2px;
+  background: var(--wasser-tinte); opacity: 0.55;
+}
+.marke {
+  position: relative; margin: 0;
+  font: 800 clamp(3.4rem, 15vw, 11.5rem)/1 var(--sans);
+  letter-spacing: -0.035em;
+  color: var(--tinte);
+}
+.marke span { display: block; }
+.marke .ueber { clip-path: inset(0 0 calc(100% - 68%) 0); }
+.marke .unter {
+  position: absolute; inset: 0;
+  color: var(--wasser-tinte);
+  clip-path: inset(68% 0 0 0);
+  transform-origin: 0 68%;
+  transform: translateX(0.03em) scaleY(0.8);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .marke .unter { animation: welle 7s ease-in-out infinite; }
+  @keyframes welle {
+    0%, 100% { transform: translateX(0.03em) scaleY(0.8) skewX(0deg); }
+    50%      { transform: translateX(0.04em) scaleY(0.81) skewX(-1.2deg); }
+  }
+}
+
+.wasser {
+  background: linear-gradient(to bottom, var(--wasser), var(--wasser-tief));
+  padding: clamp(1rem, 3vw, 2rem) 0 clamp(1.75rem, 4vw, 3rem);
+}
+.wasser p { margin: 0 0 1.1rem; max-width: 40rem; font: 400 1.15rem/1.55 var(--serif); color: #173a52; }
+.sprung { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0; padding: 0; list-style: none; }
+.sprung a { font-weight: 700; color: var(--tinte); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.sprung a:hover { text-decoration-thickness: 2px; }
+
+/* ---------- Inhalte ---------- */
+main { padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(2rem, 5vw, 4rem); }
+.thema {
+  display: grid; grid-template-columns: 15rem 1fr; gap: 1.5rem 2.5rem;
+  padding: 2.25rem 0; border-top: 1px solid var(--raster-cm);
+}
+.thema:first-child { border-top: 0; padding-top: 0; }
+.thema h2 {
+  margin: 0; font: 800 clamp(1.5rem, 2.4vw, 1.9rem)/1.15 var(--sans); color: var(--tinte); letter-spacing: -0.01em;
+  overflow-wrap: anywhere; hyphens: auto;
+  position: sticky; top: 1rem; align-self: start;
+}
+.eintraege { list-style: none; margin: 0; padding: 0; display: grid; gap: 2.25rem; }
+.eintrag {
+  display: grid; grid-template-columns: minmax(14rem, 22rem) 1fr; grid-template-rows: auto auto 1fr;
+  column-gap: 1.75rem; text-decoration: none; color: inherit;
+}
+.eintrag .bild {
+  grid-row: 1 / 4; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 4px;
+  background: #e9eef3; outline: 1px solid rgba(20, 43, 95, 0.14); outline-offset: -1px;
+}
+.eintrag img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.eintrag .name { font: 700 1.3rem/1.25 var(--sans); color: var(--tinte); margin-top: 0.1rem; }
+.eintrag .art { font-size: 0.95rem; color: var(--wasser-tinte); margin-top: 0.15rem; }
+.eintrag .text { font: 400 1.05rem/1.6 var(--serif); margin-top: 0.5rem; max-width: 34rem; }
+.eintrag:hover .name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
+.eintrag:hover .bild { outline-color: var(--tinte); }
+.eintrag:focus-visible { outline-offset: 6px; }
+
+/* ---------- Fuß ---------- */
+footer { border-top: 1px solid var(--raster-cm); padding: 2rem 0 2.5rem; color: var(--leise); font-size: 0.95rem; }
+footer p { margin: 0 0 0.6rem; max-width: 46rem; }
+footer nav { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; }
+footer a { color: var(--leise); }
+
+@media (max-width: 760px) {
+  .thema { grid-template-columns: 1fr; gap: 1rem; }
+  .thema h2 { position: static; }
+  .eintrag { display: flex; flex-direction: column; }
+  .eintrag .bild { margin-bottom: 0.85rem; }
+}
+
+.text-seite { max-width: 42rem; padding: clamp(2rem, 6vw, 4rem) 0; }
+.text-seite h1 { font: 800 clamp(2rem, 5vw, 3rem)/1.1 var(--sans); color: var(--tinte); margin: 0 0 1.5rem; }
+.text-seite h2 { font: 700 1.3rem/1.3 var(--sans); color: var(--tinte); margin: 2rem 0 0.5rem; }
+.text-seite p, .text-seite li { font: 400 1.075rem/1.65 var(--serif); }
+.zurueck { display: inline-block; margin-top: 1.25rem; font-weight: 700; }
+.offen { background: #fff3b0; padding: 0 0.2em; }
+</style>
+</head>
+<body>
+<main class="innen text-seite">
+  <h1>Datenschutz</h1>
+  <p>Kurz gesagt: phy-schule.de sammelt keine Daten über dich. Es gibt keine Anmeldung, keine Cookies, keine Werbung und keine Statistikdienste. Alle Schriften und Bilder liegen auf diesem Server, es werden keine Inhalte von anderen Anbietern geladen.</p>
+
+  <h2>Verantwortlich</h2>
+  <p>Pascal Deneaux, <span class="offen">[Anschrift und E-Mail wie im Impressum, noch offen]</span></p>
+
+  <h2>Beim Aufruf der Seiten</h2>
+  <p>Der Server ist bei der Hetzner Online GmbH in Deutschland gemietet. Wie jeder Webserver erhält er beim Aufruf technisch bedingt deine IP-Adresse, den Zeitpunkt, die aufgerufene Seite und die Kennung deines Browsers. Diese Angaben werden nur gebraucht, um die Seite auszuliefern und den Server vor Missbrauch zu schützen (Art. 6 Abs. 1 lit. f DSGVO). <span class="offen">[Ob und wie lange Protokolle gespeichert werden, klärt die Servereinrichtung.]</span></p>
+
+  <h2>In den Simulationen</h2>
+  <p>Manche Simulationen merken sich deinen Fortschritt, damit du später weitermachen kannst. Das wird nur im Speicher deines eigenen Browsers abgelegt (localStorage) und nie an den Server geschickt. Du kannst es jederzeit löschen, indem du die Websitedaten für phy-schule.de in deinem Browser entfernst.</p>
+
+  <h2>Deine Rechte</h2>
+  <p>Du hast das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung sowie das Recht, dich bei einer Datenschutzaufsichtsbehörde zu beschweren.</p>
+
+  <a class="zurueck" href="./">Zurück zur Startseite</a>
+</main>
+</body>
+</html>
