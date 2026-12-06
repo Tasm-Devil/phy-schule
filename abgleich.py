@@ -7,7 +7,7 @@ Das Skript
   2. legt eine Kopie in den Themenordner in ~/Cloud (Pfad unter "cloud" in inhalte.json); dort liegen auch Planung
      und SCORM-Paket. Die Kopie wird nie bearbeitet, ein Hinweis daneben sagt das,
   3. baut die Liste auf der Startseite neu (zwischen INHALTE:ANFANG/ENDE und THEMEN:ANFANG/ENDE),
-  4. nimmt mit --vorschau die Vorschaubilder neu auf (Chrome headless).
+  4. nimmt mit --vorschau die Vorschaubilder neu auf (Chrome headless, ohne Chrome mit Firefox headless).
 
     python3 abgleich.py              # prüfen, Kopien in die Cloud, Startseite bauen
     python3 abgleich.py --vorschau   # zusätzlich Vorschaubilder
@@ -15,13 +15,16 @@ Das Skript
 Hochgeladen wird nichts: danach mit git prüfen, committen und pushen. Das SCORM-Paket baut der Skill lernsimulation
 im Cloud-Ordner (paket.py), nicht hier.
 """
+import base64
 import html
 import json
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -72,22 +75,122 @@ def kopieren(inhalte):
     return fehler
 
 
+class Firefox:
+    """Firefox headless über Marionette (nur Standardbibliothek), für Rechner ohne Chrome (z. B. den Server).
+    Anders als `firefox --screenshot` wartet es nach dem Laden WARTEN Sekunden, wie Chromes --virtual-time-budget;
+    sonst fehlen Inhalte, die erst nach dem Laden entstehen (das Wasser in Speerfischen)."""
+    WARTEN = 6
+
+    def __init__(self, tmp):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            self.port = s.getsockname()[1]
+        profil = Path(tmp) / "firefox-profil"
+        profil.mkdir()
+        (profil / "user.js").write_text(f'user_pref("marionette.port", {self.port});\n'
+                                        'user_pref("browser.shell.checkDefaultBrowser", false);\n'
+                                        'user_pref("datareporting.policy.dataSubmissionEnabled", false);\n')
+        self.proc = subprocess.Popen(["firefox", "--headless", "--no-remote", "--marionette", "--profile", str(profil)],
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(120):
+            try:
+                self.s = socket.create_connection(("127.0.0.1", self.port), timeout=60)
+                break
+            except OSError:
+                time.sleep(0.5)
+        else:
+            self.proc.kill()
+            sys.exit("Firefox (Marionette) nicht erreichbar.")
+        self.nr = 0
+        try:
+            self._lesen()
+            self.befehl("WebDriver:NewSession", {"capabilities": {}})
+            self.befehl("WebDriver:Navigate", {"url": "about:blank"})
+            # Seitenbereich genau 1600 × 900, das Fenster ist um Rand und Leisten größer
+            self.befehl("WebDriver:SetWindowRect", {"width": 1600, "height": 900})
+            for _ in range(4):
+                iw, ih = self.befehl("WebDriver:ExecuteScript",
+                                     {"script": "return [innerWidth, innerHeight]", "args": []})["value"]
+                if (iw, ih) == (1600, 900):
+                    break
+                r = self.befehl("WebDriver:GetWindowRect")
+                self.befehl("WebDriver:SetWindowRect", {"width": r["width"] + 1600 - iw, "height": r["height"] + 900 - ih})
+        except Exception:
+            self.schliessen()
+            raise
+
+    def _lesen(self):
+        laenge = b""
+        while not laenge.endswith(b":"):
+            laenge += self.s.recv(1)
+        n, daten = int(laenge[:-1]), b""
+        while len(daten) < n:
+            daten += self.s.recv(n - len(daten))
+        return json.loads(daten)
+
+    def befehl(self, name, param=None):
+        self.nr += 1
+        nachricht = json.dumps([0, self.nr, name, param or {}]).encode()
+        self.s.sendall(str(len(nachricht)).encode() + b":" + nachricht)
+        antwort = self._lesen()
+        if antwort[2]:
+            raise RuntimeError(f"{name}: {antwort[2].get('message')}")
+        return antwort[3]
+
+    def foto(self, seite, roh):
+        self.befehl("WebDriver:Navigate", {"url": seite})
+        # Scrollbalken ausblenden wie Chromes --hide-scrollbars
+        self.befehl("WebDriver:ExecuteScript", {"script": "const s = document.createElement('style');"
+                    "s.textContent = '* { scrollbar-width: none !important; }';"
+                    "document.documentElement.appendChild(s);", "args": []})
+        time.sleep(self.WARTEN)
+        bild = self.befehl("WebDriver:TakeScreenshot", {"full": False, "hash": False})["value"]
+        Path(roh).write_bytes(base64.b64decode(bild))
+
+    def schliessen(self):
+        try:
+            self.befehl("Marionette:Quit")
+        except Exception:
+            pass
+        try:
+            self.proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+
+
 def vorschau(inhalte):
     from PIL import Image
     with tempfile.TemporaryDirectory() as tmp:
-        for e in inhalte:
-            seite = (ROOT / e["slug"] / "index.html").as_uri() + e.get("vorschau", "")
-            roh = Path(tmp) / f"{e['slug']}.png"
-            subprocess.run(["google-chrome", "--headless=new", "--disable-gpu", "--hide-scrollbars",
-                            "--no-first-run", f"--user-data-dir={tmp}/profil", "--window-size=1600,900",
-                            "--virtual-time-budget=6000", f"--screenshot={roh}", seite],
-                           capture_output=True, timeout=120)
-            if not roh.is_file():
-                print("Vorschau fehlgeschlagen:", e["slug"])
-                continue
-            bild = Image.open(roh).convert("RGB").resize((800, 450), Image.LANCZOS)
-            bild.save(ROOT / e["slug"] / "vorschau.webp", quality=82, method=6)
-            print("Vorschau:", e["slug"])
+        firefox = None
+        if not shutil.which("google-chrome"):
+            if not shutil.which("firefox"):
+                sys.exit("Für --vorschau wird google-chrome oder firefox gebraucht.")
+            firefox = Firefox(tmp)
+        try:
+            for e in inhalte:
+                vorschaubild(e, tmp, firefox, Image)
+        finally:
+            if firefox:
+                firefox.schliessen()
+
+
+def vorschaubild(e, tmp, firefox, Image):
+    """Nimmt eine Seite in 1600 × 900 auf und speichert sie verkleinert als vorschau.webp."""
+    seite = (ROOT / e["slug"] / "index.html").as_uri() + e.get("vorschau", "")
+    roh = Path(tmp) / f"{e['slug']}.png"
+    if firefox:
+        firefox.foto(seite, roh)
+    else:
+        subprocess.run(["google-chrome", "--headless=new", "--disable-gpu", "--hide-scrollbars",
+                        "--no-first-run", f"--user-data-dir={tmp}/profil", "--window-size=1600,900",
+                        "--virtual-time-budget=6000", f"--screenshot={roh}", seite],
+                       capture_output=True, timeout=120)
+    if not roh.is_file():
+        print("Vorschau fehlgeschlagen:", e["slug"])
+        return
+    bild = Image.open(roh).convert("RGB").resize((800, 450), Image.LANCZOS)
+    bild.save(ROOT / e["slug"] / "vorschau.webp", quality=82, method=6)
+    print("Vorschau:", e["slug"])
 
 
 def art_text(e):
