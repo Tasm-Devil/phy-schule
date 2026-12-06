@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 """Abgleich für phy-schule.de
 
-Kopiert die Arbeitsdateien aus ~/Cloud (Liste in inhalte.json) in die Ordner des Repositorys und baut die Liste
-auf der Startseite neu (zwischen den Markierungen INHALTE:ANFANG und INHALTE:ENDE in index.html).
+Quelle jeder Simulation ist ihr Ordner in diesem Repository (<slug>/index.html, bei Lernpaketen auch imsmanifest.xml).
+Das Skript
+  1. prüft, dass der Lehrermodus überall aus ist (const LEHRERMODUS = false),
+  2. legt eine Kopie in den Themenordner in ~/Cloud (Pfad unter "cloud" in inhalte.json); dort liegen auch Planung
+     und SCORM-Paket. Die Kopie wird nie bearbeitet, ein Hinweis daneben sagt das,
+  3. baut die Liste auf der Startseite neu (zwischen INHALTE:ANFANG/ENDE und THEMEN:ANFANG/ENDE),
+  4. nimmt mit --vorschau die Vorschaubilder neu auf (Chrome headless).
 
-    python3 abgleich.py              # kopieren und Startseite bauen
-    python3 abgleich.py --vorschau   # zusätzlich die Vorschaubilder neu aufnehmen (Chrome headless)
+    python3 abgleich.py              # prüfen, Kopien in die Cloud, Startseite bauen
+    python3 abgleich.py --vorschau   # zusätzlich Vorschaubilder
 
-Hochgeladen wird nichts: danach mit git prüfen, committen und pushen.
+Hochgeladen wird nichts: danach mit git prüfen, committen und pushen. Das SCORM-Paket baut der Skill lernsimulation
+im Cloud-Ordner (paket.py), nicht hier.
 """
 import html
 import json
@@ -27,23 +33,42 @@ def laden():
     return json.loads((ROOT / "inhalte.json").read_text(encoding="utf-8"))
 
 
+HINWEIS = """Diese Kopie nicht bearbeiten.
+
+Die Quelle von {datei} ist {slug}/index.html im Repository phy-schule (~/coding/phy-schule,
+https://github.com/Tasm-Devil/phy-schule). Dort ändern, dann `python3 abgleich.py` ausführen:
+Das Skript legt die Kopie wieder hierher. Planung und SCORM-Paket bleiben in diesem Ordner.
+"""
+
+
 def kopieren(inhalte):
     fehler = []
     for e in inhalte:
-        quelle = CLOUD / e["quelle"]
-        ziel = ROOT / e["slug"] / "index.html"
+        quelle = ROOT / e["slug"] / "index.html"
+        ziel = CLOUD / e["cloud"]
         if not quelle.is_file():
-            fehler.append(f"{e['slug']}: Quelle fehlt ({quelle})")
+            fehler.append(f"{e['slug']}: {quelle} fehlt")
             continue
         daten = quelle.read_bytes()
         if re.search(rb"const LEHRERMODUS\s*=\s*true", daten):
-            fehler.append(f"{e['slug']}: LEHRERMODUS steht auf true, nicht kopiert")
+            fehler.append(f"{e['slug']}: LEHRERMODUS steht auf true, bitte auf false setzen (nichts kopiert)")
             continue
-        ziel.parent.mkdir(exist_ok=True)
-        if ziel.is_file() and ziel.read_bytes() == daten:
+        if not ziel.parent.is_dir():
+            fehler.append(f"{e['slug']}: Cloud-Ordner fehlt ({ziel.parent})")
             continue
-        shutil.copyfile(quelle, ziel)
-        print("aktualisiert:", e["slug"])
+        paare = [(quelle, ziel)]
+        manifest = ROOT / e["slug"] / "imsmanifest.xml"
+        if manifest.is_file():
+            paare.append((manifest, ziel.parent / "imsmanifest.xml"))
+        for q, z in paare:
+            if z.is_file() and z.read_bytes() == q.read_bytes():
+                continue
+            shutil.copyfile(q, z)
+            print("Kopie in der Cloud aktualisiert:", z.relative_to(CLOUD))
+        hinweis = ziel.parent / "Hinweis - Quelle im Repository phy-schule.txt"
+        text = HINWEIS.format(datei=ziel.name, slug=e["slug"])
+        if not hinweis.is_file() or hinweis.read_text(encoding="utf-8") != text:
+            hinweis.write_text(text, encoding="utf-8")
     return fehler
 
 

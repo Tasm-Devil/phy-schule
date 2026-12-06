@@ -12,10 +12,12 @@ Ein privates Projekt von Pascal Deneaux, inspiriert von [inf-schule.de](https://
 | Atomphysik | [Energiestufen im Atom](energiestufen/), [Energiestufen im Einsatz](energiestufen-im-einsatz/) | Oberstufe |
 
 ## Aufbau
-- `index.html`: Startseite. Die Liste zwischen `INHALTE:ANFANG` und `INHALTE:ENDE` wird von `abgleich.py` gebaut.
-- `inhalte.json`: alle Inhalte mit Titel, Thema, Stufe, Kurztext und Quelle.
-- `<name>/index.html`: jede Simulation ist eine einzelne Datei ohne Abhängigkeiten.
-- `abgleich.py`: übernimmt die Arbeitsfassungen, baut die Startseite, mit `--vorschau` auch die Vorschaubilder.
+- `<name>/index.html`: jede Simulation ist eine einzelne Datei ohne Abhängigkeiten. **Das hier ist die Quelle.**
+  Lernpakete (SCORM 1.2) haben daneben `imsmanifest.xml`.
+- `inhalte.json`: alle Inhalte mit Titel, Thema, Stufe, Kurztext und dem Ablageort der Kopie.
+- `abgleich.py`: prüft den Lehrermodus, legt Kopien in die Unterrichtsordner, baut die Liste auf der Startseite
+  (zwischen `INHALTE:ANFANG` und `INHALTE:ENDE`), mit `--vorschau` auch die Vorschaubilder.
+- Lehrermodus in den Simulationen: Strg + Umschalt + L.
 
 ## Lizenz
 Code und Simulationen: MIT, © 2026 Pascal Deneaux. Schriften (Atkinson Hyperlegible Next, Source Serif 4):
