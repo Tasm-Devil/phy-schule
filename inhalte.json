@@ -19,6 +19,15 @@
     "cloud": "Physik Sek II/2 Elektrizität und Magnetismus/UV9 Statische Elektrizität/1 Ladung und Stromstärke/Simulation Ladung und Stromstärke/index.html"
   },
   {
+    "slug": "elektrische-feldstaerke",
+    "titel": "Elektrische Feldstärke",
+    "art": "Simulation",
+    "thema": "Elektrizität",
+    "stufe": "Oberstufe",
+    "text": "Probeladungen ins Feld werfen, Kräfte messen und die Feldstärke E = F/q entdecken, mit Zielspiel, Hefteinträgen und Rechenaufgaben.",
+    "cloud": "Physik Sek II/2 Elektrizität und Magnetismus/UV9 Statische Elektrizität/2 Elektrische Feldstärke/Simulation/index.html"
+  },
+  {
     "slug": "dopplereffekt",
     "titel": "Doppler-Effekt",
     "art": "Simulation",
