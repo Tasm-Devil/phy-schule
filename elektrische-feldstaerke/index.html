@@ -1233,6 +1233,29 @@ function getroffen(an, x, y, rand = SP_PROBE * 0.6) {
   return "";
 }
 // Feldlinie ab (x, y) in Feldrichtung (s = 1) oder dagegen (s = −1), bis sie auf eine Ladung trifft oder das Bild verlässt
+// Prallt die Probeladung auf eine gleichnamig geladene Kugel oder Platte, wird sie zurückgeworfen wie beim Stoß zweier
+// harter Körper (mit etwas Verlust). Ungleichnamige Ladungen bleiben hängen, das erledigt getroffen().
+const SP_STOSS = 0.9;
+function abprall(an, p, vz, rand = SP_PROBE * 0.6) {
+  let ja = false;
+  for (const q of an.punkte) {
+    if (q.teil || Math.sign(q.Q) !== Math.sign(vz)) continue;
+    const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1, rmin = SP_R + rand;
+    if (d >= rmin) continue;
+    const nx = dx / d, ny = dy / d, vn = p.vx * nx + p.vy * ny;
+    if (vn < 0) { p.vx -= (1 + SP_STOSS) * vn * nx; p.vy -= (1 + SP_STOSS) * vn * ny; }
+    p.x = q.x + nx * (rmin + 0.01); p.y = q.y + ny * (rmin + 0.01); ja = true;
+  }
+  for (const q of an.platten) {
+    if (Math.sign(q.Q) !== Math.sign(vz) || !(p.x > q.x0 - 3 - rand && p.x < q.x1 + 3 + rand)) continue;
+    const dy = p.y - q.y, dmin = 5 + rand;
+    if (Math.abs(dy) >= dmin) continue;
+    const s = dy >= 0 ? 1 : -1;
+    if (p.vy * s < 0) p.vy = -SP_STOSS * p.vy;
+    p.y = q.y + s * (dmin + 0.01); ja = true;
+  }
+  return ja;
+}
 function feldlinie(an, x, y, s, max = 1400, h = 4) {
   const pts = [[x, y]];
   let ende = "";
@@ -1428,6 +1451,7 @@ function updateScene(dt) {
       sceneMsg(S.spiel < LEVELS.length - 1 ? `Treffer! Level ${S.spiel + 1} geschafft. Weiter mit Level ${S.spiel + 2}.` : "Treffer! Du hast alle Level geschafft.", false, 4000);
       changed();
     }
+    abprall(an, probe, vzJetzt());
     const g = getroffen(an, probe.x, probe.y);
     if (g || probe.t > 30) {
       probe.fliegt = false; probe.ende = g;
