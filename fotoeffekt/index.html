@@ -2014,7 +2014,7 @@ function niceTicks(lo, hi, n = 6) {
   return { ticks: out, step };
 }
 function tickLabel(v, step) {
-  const d = Math.max(0, Math.ceil(-Math.log10(step) - 1e-9) + (Math.round(step / Math.pow(10, Math.floor(Math.log10(step)))) === 2.5 ? 1 : 0));
+  const d = Math.max(0, Math.ceil(-Math.log10(step) - 1e-9) + (Math.abs(step / Math.pow(10, Math.floor(Math.log10(step))) - 2.5) < 1e-9 ? 1 : 0));
   return fmt(Math.abs(v) < step * 1e-6 ? 0 : v, Math.min(d, 6));
 }
 function linfit(pts) {
