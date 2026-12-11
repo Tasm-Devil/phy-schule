@@ -1072,7 +1072,7 @@ const STEPS = [
             { kopf: "Gegeben", text: R`\(q = 15\,\mathrm{nC} = 15 \cdot 10^{-9}\,\mathrm{C}\)<br>\(F = 4{,}5\,\mathrm{mN} = 4{,}5 \cdot 10^{-3}\,\mathrm{N}\)` },
             { kopf: "Gesucht", text: R`Feldstärke \(E\)` },
             { kopf: "Formel", text: R`\[ E = \frac{F}{q} \]` },
-            { kopf: "Einsetzen", text: R`\[ E = \frac{4{,}5 \cdot 10^{-3}\,\mathrm{N}}{15 \cdot 10^{-9}\,\mathrm{C}} = 0{,}3 \cdot 10^{6}\,\frac{\mathrm{N}}{\mathrm{C}} = 3{,}0 \cdot 10^{5}\,\frac{\mathrm{N}}{\mathrm{C}} \]` },
+            { kopf: "Einsetzen", text: R`\[ \begin{aligned} E &= \frac{4{,}5 \cdot 10^{-3}\,\mathrm{N}}{15 \cdot 10^{-9}\,\mathrm{C}} \\ &= 0{,}3 \cdot 10^{6}\,\frac{\mathrm{N}}{\mathrm{C}} = 3{,}0 \cdot 10^{5}\,\frac{\mathrm{N}}{\mathrm{C}} \end{aligned} \]` },
             { kopf: "Antwort", text: R`Die Feldstärke beträgt \(3{,}0 \cdot 10^{5}\,\dfrac{\mathrm{N}}{\mathrm{C}}\).` },
           ] },
         { titel: "Beispiel 2: Kraft berechnen",
@@ -1080,8 +1080,8 @@ const STEPS = [
           schritte: [
             { kopf: "Gegeben", text: R`\(q = 25\,\mathrm{nC} = 25 \cdot 10^{-9}\,\mathrm{C}\)<br>\(E = 40\,\dfrac{\mathrm{kN}}{\mathrm{C}} = 40 \cdot 10^{3}\,\dfrac{\mathrm{N}}{\mathrm{C}}\)` },
             { kopf: "Gesucht", text: R`Kraft \(F\)` },
-            { kopf: "Umstellen", text: R`\[ E = \frac{F}{q} \quad \left| \cdot q \right. \qquad \Rightarrow \qquad F = q \cdot E \]` },
-            { kopf: "Einsetzen", text: R`\[ F = 25 \cdot 10^{-9}\,\mathrm{C} \cdot 40 \cdot 10^{3}\,\frac{\mathrm{N}}{\mathrm{C}} = 1000 \cdot 10^{-6}\,\mathrm{N} = 1{,}0 \cdot 10^{-3}\,\mathrm{N} \]` },
+            { kopf: "Umstellen", text: R`\[ E = \frac{F}{q} \;\; \left| \cdot q \right. \;\; \Rightarrow \;\; F = q \cdot E \]` },
+            { kopf: "Einsetzen", text: R`\[ \begin{aligned} F &= 25 \cdot 10^{-9}\,\mathrm{C} \cdot 40 \cdot 10^{3}\,\frac{\mathrm{N}}{\mathrm{C}} \\ &= 1000 \cdot 10^{-6}\,\mathrm{N} = 1{,}0 \cdot 10^{-3}\,\mathrm{N} \end{aligned} \]` },
             { kopf: "Antwort", text: R`Auf die Ladung wirkt die Kraft \(1{,}0\,\mathrm{mN}\).` },
           ] },
       ],
@@ -1094,26 +1094,26 @@ const STEPS = [
         { titel: "Aufgabe 2",
           text: R`<p>Ein Elektron (\(q = -e = -1{,}6 \cdot 10^{-19}\,\mathrm{C}\)) befindet sich in einem Feld der Stärke \(E = 5{,}0\,\dfrac{\mathrm{kN}}{\mathrm{C}}\).</p>`,
           teile: [
-            { type: "num", q: R`a) Berechne den Betrag der Kraft auf das Elektron.`, unit: "N", ans: () => 8e-16, tolRel: 0.02,
+            { type: "num", q: R`a) Berechne den Betrag der Kraft auf das Elektron.`, unit: "· 10⁻¹⁶ N", ans: () => 8, tolRel: 0.02,
               hint: R`\(F = q \cdot E\). Rechne mit dem Betrag \(1{,}6 \cdot 10^{-19}\,\mathrm{C}\) und \(E = 5{,}0 \cdot 10^{3}\,\dfrac{\mathrm{N}}{\mathrm{C}}\).` },
             { q: "b) In welche Richtung wirkt die Kraft?", opts: ["in Richtung der Feldlinien", "entgegen der Richtung der Feldlinien", "senkrecht zu den Feldlinien"], a: 1,
               why: "Die Feldlinien zeigen die Richtung der Kraft auf eine positive Ladung. Auf das negative Elektron wirkt die Kraft entgegengesetzt." },
           ],
-          loesung: R`\[ F = q \cdot E = 1{,}6 \cdot 10^{-19}\,\mathrm{C} \cdot 5{,}0 \cdot 10^{3}\,\frac{\mathrm{N}}{\mathrm{C}} = 8{,}0 \cdot 10^{-16}\,\mathrm{N} \]<p>Die Kraft zeigt entgegen der Feldrichtung, weil das Elektron negativ geladen ist.</p>` },
+          loesung: R`\[ \begin{aligned} F &= q \cdot E = 1{,}6 \cdot 10^{-19}\,\mathrm{C} \cdot 5{,}0 \cdot 10^{3}\,\frac{\mathrm{N}}{\mathrm{C}} \\ &= 8{,}0 \cdot 10^{-16}\,\mathrm{N} \end{aligned} \]<p>Die Kraft zeigt entgegen der Feldrichtung, weil das Elektron negativ geladen ist.</p>` },
         { titel: "Aufgabe 3",
           text: R`<p>Auf ein geladenes Staubteilchen wirkt in einem Feld mit \(E = 1{,}2 \cdot 10^{5}\,\dfrac{\mathrm{N}}{\mathrm{C}}\) die Kraft \(F = 6{,}0\) µN.</p>`,
-          teile: [{ type: "num", q: R`Berechne die Ladung \(q\) des Teilchens.`, unit: "C", ans: () => 5e-11, tolRel: 0.02,
-            hint: R`Stelle \(E = \dfrac{F}{q}\) nach \(q\) um: \(q = \dfrac{F}{E}\). Es ist 1 µN \(= 10^{-6}\,\mathrm{N}\).` }],
+          teile: [{ type: "num", q: R`Berechne die Ladung \(q\) des Teilchens.`, unit: "pC", ans: () => 50, tolRel: 0.02,
+            hint: R`Stelle \(E = \dfrac{F}{q}\) nach \(q\) um: \(q = \dfrac{F}{E}\). Es ist 1 µN \(= 10^{-6}\,\mathrm{N}\) und 1 pC \(= 10^{-12}\,\mathrm{C}\).` }],
           loesung: R`\[ E = \frac{F}{q} \qquad \Rightarrow \qquad q = \frac{F}{E} \]\[ q = \frac{6{,}0 \cdot 10^{-6}\,\mathrm{N}}{1{,}2 \cdot 10^{5}\,\mathrm{N/C}} = 5{,}0 \cdot 10^{-11}\,\mathrm{C} = 50\,\mathrm{pC} \]` },
         { titel: "Aufgabe 4: Ein schwebendes Öltröpfchen", zusatz: true,
           text: R`<p>Ein Öltröpfchen der Masse \(m = 4{,}9 \cdot 10^{-15}\,\mathrm{kg}\) schwebt in einem senkrechten Feld mit \(E = 1{,}5 \cdot 10^{5}\,\dfrac{\mathrm{N}}{\mathrm{C}}\). Die elektrische Kraft hält der Gewichtskraft das Gleichgewicht (\(g = 9{,}81\,\dfrac{\mathrm{N}}{\mathrm{kg}}\)).</p>`,
           teile: [
-            { type: "num", q: R`a) Berechne die Ladung \(q\) des Tröpfchens.`, unit: "C", ans: () => 4.9e-15 * 9.81 / 1.5e5, tolRel: 0.02,
+            { type: "num", q: R`a) Berechne die Ladung \(q\) des Tröpfchens.`, unit: "· 10⁻¹⁹ C", ans: () => 4.9e-15 * 9.81 / 1.5e5 * 1e19, tolRel: 0.02,
               hint: R`Schweben heißt \(q \cdot E = m \cdot g\). Stelle nach \(q\) um.` },
             { type: "num", q: R`b) Wie viele Elementarladungen (\(e = 1{,}6 \cdot 10^{-19}\,\mathrm{C}\)) sind das?`, unit: "", ans: () => 2, tol: 0.1,
               hint: R`Teile die Ladung aus a) durch \(e\).` },
           ],
-          loesung: R`\[ q \cdot E = m \cdot g \qquad \Rightarrow \qquad q = \frac{m \cdot g}{E} = \frac{4{,}9 \cdot 10^{-15}\,\mathrm{kg} \cdot 9{,}81\,\mathrm{N/kg}}{1{,}5 \cdot 10^{5}\,\mathrm{N/C}} = 3{,}2 \cdot 10^{-19}\,\mathrm{C} \]<p>Das sind \(\dfrac{3{,}2 \cdot 10^{-19}\,\mathrm{C}}{1{,}6 \cdot 10^{-19}\,\mathrm{C}} = 2\) Elementarladungen.</p>` },
+          loesung: R`\[ q \cdot E = m \cdot g \quad \Rightarrow \quad q = \frac{m \cdot g}{E} \]\[ \begin{aligned} q &= \frac{4{,}9 \cdot 10^{-15}\,\mathrm{kg} \cdot 9{,}81\,\mathrm{N/kg}}{1{,}5 \cdot 10^{5}\,\mathrm{N/C}} \\ &= 3{,}2 \cdot 10^{-19}\,\mathrm{C} \end{aligned} \]<p>Das sind \(\dfrac{3{,}2 \cdot 10^{-19}\,\mathrm{C}}{1{,}6 \cdot 10^{-19}\,\mathrm{C}} = 2\) Elementarladungen.</p>` },
       ],
     },
   },
@@ -1409,7 +1409,7 @@ function teacherRows() {
   if (S.step === ST.kugel) return [[R`\(r\)`, `${fmt(rcm(), 1)} cm`], [R`\(F\) genau`, `${fmt(fKugel(rcm()), 3)} mN`], [R`\(E = \dfrac{F}{q}\)`, `${zahlText(fKugel(rcm()) * 1e-3 / 10e-9, 3)} ${nc}`]];
   if (S.step === ST.fr) return [["5 cm", "7,20 mN"], ["10 cm", "1,80 mN"], ["15 cm", "0,80 mN"]];
   if (S.step === ST.spiel) return [["Level geschafft", `${S.treffer.length} von ${LEVELS.length}`]];
-  return [["Aufgaben", R`\(3 \cdot 10^4\) N/C · \(8 \cdot 10^{-16}\) N · \(5 \cdot 10^{-11}\) C · \(3{,}2 \cdot 10^{-19}\) C = 2 e`]];
+  return [["Aufgaben", R`\(3 \cdot 10^4\) N/C · \(8 \cdot 10^{-16}\) N · 50 pC · \(3{,}2 \cdot 10^{-19}\) C = 2 e`]];
 }
 
 /* ================= Thema: Spielwiese (Bewegung) ================= */
